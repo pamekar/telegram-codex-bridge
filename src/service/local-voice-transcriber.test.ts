@@ -38,3 +38,43 @@ test("English voice transcription defaults to English and rejects mixed-script g
   }), /garbled text/);
   assert.equal(await transcribeLocalVoice("voice.ogg", {}, async () => ({ stdout: JSON.stringify({text: "Please review José’s project."}) })), "Please review José’s project.");
 });
+
+test("Parakeet uses the local worker and passes model and audio paths as arguments", async () => {
+  let calls = 0;
+  const text = await transcribeLocalVoice("/tmp/voice $(unsafe).ogg", {
+    voiceTranscriptionProvider: "parakeet", voiceLocalTranscribeBin: "/worker/transcribe", voiceParakeetModel: "/models/parakeet"
+  }, async (bin, args) => {
+    calls++;
+    assert.equal(bin, "/worker/transcribe");
+    assert.deepEqual(args, ["--backend", "parakeet", "--json", "--model-dir", "/models/parakeet", "/tmp/voice $(unsafe).ogg"]);
+    return { stdout: '{"text":"Please review the campaign."}' };
+  });
+  assert.equal(text, "Please review the campaign.");
+  assert.equal(calls, 1);
+});
+
+test("Parakeet failures and unusable transcripts fall back to the resident faster-whisper model", async () => {
+  for (const output of [null, 'not JSON', '{"text":""}']) {
+    const calls: string[][] = [];
+    const text = await transcribeLocalVoice("voice.ogg", {
+      voiceTranscriptionProvider: "parakeet", voiceLocalTranscribeBin: "/worker/transcribe", voiceParakeetModel: "/models/parakeet"
+    }, async (bin, args) => {
+      assert.equal(bin, "/worker/transcribe");
+      calls.push(args);
+      if (args[1] === "parakeet") {
+        if (output === null) throw new Error("Parakeet unavailable");
+        return { stdout: output };
+      }
+      assert.deepEqual(args, ["--backend", "faster-whisper", "--json", "--language", "en", "voice.ogg"]);
+      return { stdout: '{"text":"Recovered voice note."}' };
+    });
+    assert.equal(text, "Recovered voice note.");
+    assert.equal(calls.length, 2);
+  }
+});
+
+test("local voice reports both failures if Parakeet and faster-whisper cannot transcribe", async () => {
+  await assert.rejects(transcribeLocalVoice("voice.ogg", { voiceTranscriptionProvider: "parakeet" }, async () => {
+    throw new Error("worker unavailable");
+  }), /Parakeet failed.*faster-whisper fallback failed/u);
+});

@@ -1035,37 +1035,39 @@ function expectedFileInput(preview: string): string {
 
 
 test("RichInputAdapter local voice transcript is displayed and submitted without cloud transcription", async () => {
-  for (const fail of [false, true]) {
-    const { adapter, store, sentMessages, startTextTurns, cleanup } = await createAdapterContext({
-      config: { ...testConfig, voiceInputEnabled: true, voiceTranscriptionProvider: "faster-whisper", voiceOpenaiApiKey: "unused-key" },
-      api: {
-        getFile: async () => ({ file_id: "voice-1", file_path: "voice.ogg" }),
-        downloadFile: async (_id: string, target: string) => { await writeFile(target, "test audio"); return target; }
-      }
-    });
-    try {
-      const session = authorizeChatWithSession(store, "1");
-      let localCalls = 0;
-      (adapter as any).transcribeVoiceLocally = async () => {
-        localCalls++;
-        if (fail) throw new Error("No speech was detected");
-        return { transcript: "Please inspect the project.", source: "faster-whisper" };
-      };
-      (adapter as any).transcribeVoiceWithOpenAi = async () => { assert.fail("local mode called cloud transcription"); };
-      (adapter as any).transcribeVoiceWithRealtime = async () => { assert.fail("local mode called Realtime"); };
-      await adapter.handleVoiceMessage("1", {
-        message_id: 1, from: { id: 1, is_bot: false, first_name: "Tester" },
-        chat: { id: 1, type: "private" }, date: 0, voice: { file_id: "voice-1", duration: 3 }
-      } as never);
-      await (adapter as any).voiceTaskQueue;
-      assert.equal(localCalls, 1);
-      if (fail) {
-        assert.equal(startTextTurns.length, 0);
-        assert.ok(sentMessages.some(message => message.text.includes("Local voice transcription failed")));
-      } else {
-        assert.deepEqual(startTextTurns, [{ chatId: "1", sessionId: session.sessionId, text: "Please inspect the project.", transcript: "Please inspect the project." }]);
-        assert.ok(sentMessages.some(message => message.text === "Voice transcription: Please inspect the project."));
-      }
-    } finally { await cleanup(); }
+  for (const voiceTranscriptionProvider of ["faster-whisper", "parakeet"] as const) {
+    for (const fail of [false, true]) {
+      const { adapter, store, sentMessages, startTextTurns, cleanup } = await createAdapterContext({
+        config: { ...testConfig, voiceInputEnabled: true, voiceTranscriptionProvider, voiceOpenaiApiKey: "unused-key" },
+        api: {
+          getFile: async () => ({ file_id: "voice-1", file_path: "voice.ogg" }),
+          downloadFile: async (_id: string, target: string) => { await writeFile(target, "test audio"); return target; }
+        }
+      });
+      try {
+        const session = authorizeChatWithSession(store, "1");
+        let localCalls = 0;
+        (adapter as any).transcribeVoiceLocally = async () => {
+          localCalls++;
+          if (fail) throw new Error("No speech was detected");
+          return { transcript: "Please inspect the project.", source: "faster-whisper" };
+        };
+        (adapter as any).transcribeVoiceWithOpenAi = async () => { assert.fail("local mode called cloud transcription"); };
+        (adapter as any).transcribeVoiceWithRealtime = async () => { assert.fail("local mode called Realtime"); };
+        await adapter.handleVoiceMessage("1", {
+          message_id: 1, from: { id: 1, is_bot: false, first_name: "Tester" },
+          chat: { id: 1, type: "private" }, date: 0, voice: { file_id: "voice-1", duration: 3 }
+        } as never);
+        await (adapter as any).voiceTaskQueue;
+        assert.equal(localCalls, 1);
+        if (fail) {
+          assert.equal(startTextTurns.length, 0);
+          assert.ok(sentMessages.some(message => message.text.includes("Local voice transcription failed")));
+        } else {
+          assert.deepEqual(startTextTurns, [{ chatId: "1", sessionId: session.sessionId, text: "Please inspect the project.", transcript: "Please inspect the project." }]);
+          assert.ok(sentMessages.some(message => message.text === "Voice transcription: Please inspect the project."));
+        }
+      } finally { await cleanup(); }
+    }
   }
 });

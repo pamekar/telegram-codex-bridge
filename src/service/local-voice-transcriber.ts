@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import type { LocalVoiceConfig } from "../config.js";
 
 const runPython = promisify(execFile);
+type LocalVoiceRunner = (bin: string, args: string[], options: { timeout: number; maxBuffer: number; encoding: "utf8"; killSignal: "SIGKILL" }) => Promise<{ stdout: string }>;
 // Arguments are passed directly to Python, never through a shell. PyAV decodes
 // Telegram OGG/Opus files; no cloud API or Codex audio model is involved.
 const TRANSCRIBE_SCRIPT = `
@@ -16,24 +17,57 @@ print(json.dumps({"text": " ".join(segment.text.strip() for segment in segments)
 export async function transcribeLocalVoice(
   audioPath: string,
   config: LocalVoiceConfig,
-  run: (bin: string, args: string[], options: { timeout: number; maxBuffer: number; encoding: "utf8"; killSignal: "SIGKILL" }) => Promise<{ stdout: string }> = runPython
+  run: LocalVoiceRunner = runPython
 ): Promise<string> {
+  let parakeetFailure: unknown;
+  if (config.voiceTranscriptionProvider === "parakeet") {
+    const args = ["--backend", "parakeet", "--json"];
+    if (config.voiceParakeetModel) args.push("--model-dir", config.voiceParakeetModel);
+    args.push(audioPath);
+    try {
+      const { stdout } = await run(config.voiceLocalTranscribeBin || "local-transcribe", args,
+        { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" });
+      return parseTranscript(stdout, config, "Parakeet");
+    } catch (error) {
+      // Retry through the same worker, which keeps faster-whisper loaded too.
+      parakeetFailure = error;
+    }
+  }
+  try {
+    return await transcribeWhisper(audioPath, config, run);
+  } catch (error) {
+    if (parakeetFailure) {
+      throw new Error(`Parakeet failed (${parakeetFailure}); faster-whisper fallback failed (${error})`, { cause: error });
+    }
+    throw error;
+  }
+}
+
+async function transcribeWhisper(audioPath: string, config: LocalVoiceConfig, run: LocalVoiceRunner): Promise<string> {
   let stdout: string;
   try {
-    ({ stdout } = await run(config.voiceWhisperPythonBin || "python3", [
-      "-c", TRANSCRIBE_SCRIPT, audioPath, config.voiceWhisperModel || "small", config.voiceWhisperLanguage ?? "en"
-    ], { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" }));
+    const workerMode = config.voiceTranscriptionProvider === "parakeet";
+    const args = workerMode
+      ? ["--backend", "faster-whisper", "--json", "--language", config.voiceWhisperLanguage ?? "en",
+        ...(config.voiceWhisperModel && config.voiceWhisperModel !== "small" ? ["--model-dir", config.voiceWhisperModel] : []), audioPath]
+      : ["-c", TRANSCRIBE_SCRIPT, audioPath, config.voiceWhisperModel || "small", config.voiceWhisperLanguage ?? "en"];
+    ({ stdout } = await run(workerMode ? (config.voiceLocalTranscribeBin || "local-transcribe") : (config.voiceWhisperPythonBin || "python3"), args,
+      { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" }));
   } catch (error) {
     const failure = error as { killed?: boolean; code?: string | number };
     throw new Error(failure.killed
       ? "faster-whisper exceeded the 180-second transcription timeout"
-      : `faster-whisper could not run (${failure.code ?? "unknown error"}). Check VOICE_WHISPER_PYTHON_BIN and the local model installation.`, { cause: error });
+      : `faster-whisper could not run (${failure.code ?? "unknown error"}). Check ${config.voiceTranscriptionProvider === "parakeet" ? "VOICE_LOCAL_TRANSCRIBE_BIN and the faster-whisper worker" : "VOICE_WHISPER_PYTHON_BIN and the local model installation"}.`, { cause: error });
   }
+  return parseTranscript(stdout, config, "faster-whisper");
+}
+
+function parseTranscript(stdout: string, config: LocalVoiceConfig, backend: string): string {
   let result: unknown;
   try {
     result = JSON.parse(stdout.trim());
   } catch {
-    throw new Error("faster-whisper returned invalid transcription output");
+    throw new Error(`${backend} returned invalid transcription output`);
   }
   const text = result && typeof result === "object" && "text" in result ? result.text : null;
   if (typeof text !== "string" || !text.trim()) {

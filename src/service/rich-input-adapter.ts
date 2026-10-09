@@ -47,7 +47,7 @@ interface PendingRichInputComposer {
 
 interface VoiceTranscriptionResult {
   transcript: string;
-  source: "openai" | "realtime" | "faster-whisper";
+  source: "openai" | "realtime" | "faster-whisper" | "local";
 }
 
 interface VoiceProcessingTask {
@@ -101,6 +101,7 @@ interface RichInputAdapterDeps {
     BridgeConfig,
     "voiceInputEnabled" | "voiceOpenaiApiKey" | "voiceOpenaiTranscribeModel" | "voiceFfmpegBin"
     | "voiceTranscriptionProvider" | "voiceWhisperPythonBin" | "voiceWhisperModel" | "voiceWhisperLanguage"
+    | "voiceLocalTranscribeBin" | "voiceParakeetModel"
   >;
   paths: Pick<BridgePaths, "cacheDir">;
   getUiLanguage: () => "zh" | "en";
@@ -568,7 +569,7 @@ export class RichInputAdapter {
       }
 
       let transcription: VoiceTranscriptionResult | null = null;
-      if (this.deps.config.voiceTranscriptionProvider === "faster-whisper") {
+      if (this.deps.config.voiceTranscriptionProvider === "faster-whisper" || this.deps.config.voiceTranscriptionProvider === "parakeet") {
         try {
           transcription = await this.transcribeVoiceLocally(localVoicePath);
         } catch (error) {
@@ -764,7 +765,7 @@ export class RichInputAdapter {
   }
 
   private async transcribeVoiceLocally(localVoicePath: string): Promise<VoiceTranscriptionResult> {
-    return { transcript: await transcribeLocalVoice(localVoicePath, this.deps.config), source: "faster-whisper" };
+    return { transcript: await transcribeLocalVoice(localVoicePath, this.deps.config), source: "local" };
   }
 
   private async transcribeVoiceWithOpenAi(localVoicePath: string): Promise<VoiceTranscriptionResult> {

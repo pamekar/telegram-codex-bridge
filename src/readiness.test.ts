@@ -1116,3 +1116,60 @@ test("probeReadiness accepts local transcription without ffmpeg or Realtime", as
     await cleanup();
   }
 });
+
+for (const scenario of [
+  { name: "ready worker", stdout: '{"ready":true,"backend":"parakeet"}', exitCode: 0, ready: true },
+  { name: "unloaded model", stdout: '{"ready":false,"backend":"parakeet"}', exitCode: 0, ready: false },
+  { name: "failed client", stdout: '{"ready":true}', exitCode: 1, ready: false },
+  { name: "malformed health", stdout: 'not JSON', exitCode: 0, ready: false },
+  { name: "missing health", stdout: '{}', exitCode: 0, ready: false },
+  { name: "missing executable", stdout: '', exitCode: 0, ready: false, throws: true }
+]) {
+  test(`probeReadiness checks Parakeet locally: ${scenario.name}`, async () => {
+    const { paths, store, cleanup } = await createReadinessContext();
+    const deps = createSuccessfulProbeDeps(async () => createTelegramPackHealthReport());
+    let localProbes = 0;
+    let stopped = 0;
+    try {
+      const result = await probeReadiness({
+        config: { ...testConfig, voiceInputEnabled: true, voiceTranscriptionProvider: "parakeet",
+          voiceLocalTranscribeBin: "/local/transcribe", voiceParakeetModel: "/local/parakeet model" },
+        store, paths, logger: testLogger, persist: false, keepAppServer: true,
+        deps: {
+          ...deps,
+          resolveCommand: async (command) => {
+            assert.notEqual(command, "ffmpeg", "local transcription does not need ffmpeg");
+            return { requestedCommand: command, resolvedPath: command, invocation: "direct",
+              launchCommand: command, launchArgsPrefix: [] };
+          },
+          runCommand: async (command, args, options) => {
+            if (command !== "/local/transcribe") return deps.runCommand(command, args);
+            localProbes++;
+            assert.deepEqual(args, ["--backend", "parakeet", "--check", "--json", "--model-dir", "/local/parakeet model"]);
+            assert.equal(options?.timeout, 10_000);
+            if (scenario.throws) throw new Error("ENOENT");
+            return { exitCode: scenario.exitCode, stdout: scenario.stdout, stderr: "" };
+          },
+          createAppServer: () => ({
+            pid: 123, initializeAndProbe: async () => {},
+            listModels: async () => { assert.fail("Parakeet does not need an audio-capable Codex model"); },
+            stop: async () => { stopped++; }
+          })
+        }
+      });
+      assert.equal(localProbes, 1);
+      assert.equal(result.snapshot.details.voiceLocalAvailable, scenario.ready);
+      assert.equal(result.snapshot.details.voiceFfmpegAvailable, undefined);
+      assert.equal(result.snapshot.details.voiceRealtimeSupported, false);
+      assert.equal(result.snapshot.details.voiceOpenaiConfigured, false);
+      if (scenario.ready) {
+        assert.notEqual(result.snapshot.state, "bridge_unhealthy");
+        assert.equal(stopped, 0);
+      } else {
+        assert.equal(result.snapshot.state, "bridge_unhealthy");
+        assert.equal(stopped, 1);
+        assert.match(result.snapshot.details.issues.join("\n"), /no usable transcription backend/u);
+      }
+    } finally { await cleanup(); }
+  });
+}

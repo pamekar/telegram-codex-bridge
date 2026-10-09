@@ -14,7 +14,9 @@ import { parseBooleanLike } from "./util/boolean.js";
 import { expandHomePath, normalizeComparablePath } from "./util/path.js";
 
 export interface LocalVoiceConfig {
-  voiceTranscriptionProvider?: "auto" | "faster-whisper";
+  voiceTranscriptionProvider?: "auto" | "faster-whisper" | "parakeet";
+  voiceLocalTranscribeBin?: string;
+  voiceParakeetModel?: string;
   voiceWhisperPythonBin?: string;
   voiceWhisperModel?: string;
   voiceWhisperLanguage?: string;
@@ -155,6 +157,8 @@ export function buildConfigEnvironment(config: BridgeConfig): Record<string, str
     PROJECT_SCAN_ROOTS: serializeProjectScanRoots(shared.projectScanRoots),
     VOICE_INPUT_ENABLED: shared.voiceInputEnabled ? "1" : "0",
     VOICE_TRANSCRIPTION_PROVIDER: shared.voiceTranscriptionProvider ?? "auto",
+    VOICE_LOCAL_TRANSCRIBE_BIN: shared.voiceLocalTranscribeBin ?? "local-transcribe",
+    VOICE_PARAKEET_MODEL: shared.voiceParakeetModel ?? "",
     VOICE_WHISPER_PYTHON_BIN: shared.voiceWhisperPythonBin ?? "python3",
     VOICE_WHISPER_MODEL: shared.voiceWhisperModel ?? "small",
     VOICE_WHISPER_LANGUAGE: shared.voiceWhisperLanguage ?? "en",
@@ -247,11 +251,13 @@ export async function loadConfig(paths: BridgePaths): Promise<BridgeConfig> {
   const activePack = parseBridgePackName(merged.BRIDGE_PACK) ?? DEFAULT_SHARED_CONFIG.activePack;
   const projectScanRoots = parseProjectScanRootsValue(merged.PROJECT_SCAN_ROOTS, paths.homeDir);
   const voiceProvider = merged.VOICE_TRANSCRIPTION_PROVIDER ?? "auto";
-  if (voiceProvider !== "auto" && voiceProvider !== "faster-whisper") {
-    throw new Error("VOICE_TRANSCRIPTION_PROVIDER must be auto or faster-whisper");
+  if (voiceProvider !== "auto" && voiceProvider !== "faster-whisper" && voiceProvider !== "parakeet") {
+    throw new Error("VOICE_TRANSCRIPTION_PROVIDER must be auto or faster-whisper or parakeet");
   }
   const shared: SharedBridgeConfig = {
     voiceTranscriptionProvider: voiceProvider,
+    voiceLocalTranscribeBin: merged.VOICE_LOCAL_TRANSCRIBE_BIN || "local-transcribe",
+    voiceParakeetModel: merged.VOICE_PARAKEET_MODEL || "",
     voiceWhisperPythonBin: merged.VOICE_WHISPER_PYTHON_BIN || "python3",
     voiceWhisperModel: merged.VOICE_WHISPER_MODEL || "small",
     voiceWhisperLanguage: merged.VOICE_WHISPER_LANGUAGE ?? "en",
@@ -304,6 +310,8 @@ export async function loadConfig(paths: BridgePaths): Promise<BridgeConfig> {
     projectScanRoots: shared.projectScanRoots,
     voiceInputEnabled: shared.voiceInputEnabled,
     voiceTranscriptionProvider: shared.voiceTranscriptionProvider ?? "auto",
+    voiceLocalTranscribeBin: shared.voiceLocalTranscribeBin ?? "local-transcribe",
+    voiceParakeetModel: shared.voiceParakeetModel ?? "",
     voiceWhisperPythonBin: shared.voiceWhisperPythonBin ?? "python3",
     voiceWhisperModel: shared.voiceWhisperModel ?? "small",
     voiceWhisperLanguage: shared.voiceWhisperLanguage ?? "en",
@@ -344,6 +352,8 @@ export function withInstallOverrides(current: BridgeConfig, overrides: BridgeIns
     projectScanRoots: overrides.projectScanRoots ?? currentShared.projectScanRoots,
     voiceInputEnabled: overrides.voiceInputEnabled ?? currentShared.voiceInputEnabled,
     voiceTranscriptionProvider: overrides.voiceTranscriptionProvider ?? currentShared.voiceTranscriptionProvider ?? "auto",
+    voiceLocalTranscribeBin: overrides.voiceLocalTranscribeBin ?? currentShared.voiceLocalTranscribeBin ?? "local-transcribe",
+    voiceParakeetModel: overrides.voiceParakeetModel ?? currentShared.voiceParakeetModel ?? "",
     voiceWhisperPythonBin: overrides.voiceWhisperPythonBin ?? currentShared.voiceWhisperPythonBin ?? "python3",
     voiceWhisperModel: overrides.voiceWhisperModel ?? currentShared.voiceWhisperModel ?? "small",
     voiceWhisperLanguage: overrides.voiceWhisperLanguage ?? currentShared.voiceWhisperLanguage ?? "en",
@@ -386,6 +396,8 @@ export function withInstallOverrides(current: BridgeConfig, overrides: BridgeIns
     projectScanRoots: shared.projectScanRoots,
     voiceInputEnabled: shared.voiceInputEnabled,
     voiceTranscriptionProvider: shared.voiceTranscriptionProvider ?? "auto",
+    voiceLocalTranscribeBin: shared.voiceLocalTranscribeBin ?? "local-transcribe",
+    voiceParakeetModel: shared.voiceParakeetModel ?? "",
     voiceWhisperPythonBin: shared.voiceWhisperPythonBin ?? "python3",
     voiceWhisperModel: shared.voiceWhisperModel ?? "small",
     voiceWhisperLanguage: shared.voiceWhisperLanguage ?? "en",

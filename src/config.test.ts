@@ -362,3 +362,19 @@ test("local voice configuration survives install overrides and config writes", a
     await assert.rejects(loadConfig(paths), /must be auto or faster-whisper/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("Parakeet worker and model settings survive config writes and install overrides", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ctb-parakeet-config-test-"));
+  const paths = createTestPaths(root);
+  try {
+    await mkdir(paths.configRoot, { recursive: true });
+    await writeFile(paths.envPath, "TELEGRAM_BOT_TOKEN=test-token\nVOICE_INPUT_ENABLED=1\nVOICE_TRANSCRIPTION_PROVIDER=parakeet\nVOICE_LOCAL_TRANSCRIBE_BIN=/worker/transcribe\nVOICE_PARAKEET_MODEL=/models/parakeet\n");
+    const config = withInstallOverrides(await loadConfig(paths), {});
+    await writeConfig(paths, config);
+    const reloaded = await loadConfig(paths);
+    assert.equal(reloaded.voiceTranscriptionProvider, "parakeet");
+    assert.equal(reloaded.voiceLocalTranscribeBin, "/worker/transcribe");
+    assert.equal(reloaded.shared.voiceParakeetModel, "/models/parakeet");
+    assert.equal(withInstallOverrides(reloaded, { voiceParakeetModel: "/models/new" }).voiceParakeetModel, "/models/new");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

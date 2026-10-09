@@ -491,10 +491,23 @@ export async function probeReadiness(options: {
     } : {})
   };
 
-  if (config.voiceInputEnabled && config.voiceTranscriptionProvider === "faster-whisper") {
+  const usesLocalVoice = config.voiceTranscriptionProvider === "faster-whisper"
+    || config.voiceTranscriptionProvider === "parakeet";
+  if (config.voiceInputEnabled && usesLocalVoice) {
     try {
-      const probe = await deps.runCommand(config.voiceWhisperPythonBin || "python3", ["-c", "import faster_whisper"]);
-      details.voiceLocalAvailable = probe.exitCode === 0;
+      if (config.voiceTranscriptionProvider === "parakeet") {
+        const args = ["--backend", "parakeet", "--check", "--json"];
+        if (config.voiceParakeetModel) {
+          args.push("--model-dir", config.voiceParakeetModel);
+        }
+        const probe = await deps.runCommand(config.voiceLocalTranscribeBin || "local-transcribe", args, { timeout: 10_000 });
+        const health: unknown = JSON.parse(probe.stdout);
+        details.voiceLocalAvailable = probe.exitCode === 0 && health !== null
+          && typeof health === "object" && "ready" in health && health.ready === true;
+      } else {
+        const probe = await deps.runCommand(config.voiceWhisperPythonBin || "python3", ["-c", "import faster_whisper"]);
+        details.voiceLocalAvailable = probe.exitCode === 0;
+      }
     } catch {
       details.voiceLocalAvailable = false;
     }
@@ -676,7 +689,7 @@ export async function probeReadiness(options: {
       ok: true,
       summary: "app-server initialized successfully"
     });
-    if (config.voiceInputEnabled && config.voiceTranscriptionProvider !== "faster-whisper" && appServer.listModels) {
+    if (config.voiceInputEnabled && !usesLocalVoice && appServer.listModels) {
       try {
         details.voiceRealtimeSupported = await hasAudioCapableModel(appServer);
       } catch {
@@ -702,7 +715,7 @@ export async function probeReadiness(options: {
 
   if (
     config.voiceInputEnabled
-    && (config.voiceTranscriptionProvider === "faster-whisper"
+    && (usesLocalVoice
       ? !details.voiceLocalAvailable
       : !details.voiceOpenaiConfigured && !(details.voiceRealtimeSupported && details.voiceFfmpegAvailable))
   ) {
