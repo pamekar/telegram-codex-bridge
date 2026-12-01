@@ -122,7 +122,7 @@ import {
 } from "./types.js";
 import { CodexAppServerClient } from "./codex/app-server.js";
 import { asRecord, getString, getNumber, getArray } from "./util/untyped.js";
-import { normalizeAndTruncate, summarizeTextPreview, HISTORY_TEXT_LIMIT } from "./util/text.js";
+import { normalizeAndTruncate, normalizeNullableText, summarizeTextPreview, HISTORY_TEXT_LIMIT } from "./util/text.js";
 import { summarizeActivityStatus, summarizeActivityStatusList } from "./activity/serialize.js";
 import { nowIso } from "./util/time.js";
 import { createReadonlyAccessGate } from "./web/readonly-access.js";
@@ -1532,6 +1532,12 @@ export class BridgeService {
         message.message_id,
         sessionId
       ),
+      handleNotesPage: async (sessionId, page) => this.runtimeSurfaceController.handleNotesPageCallback(
+        callbackQuery.id, chatId, message.message_id, sessionId, page
+      ),
+      handleNotesClose: async (sessionId) => this.runtimeSurfaceController.handleNotesCloseCallback(
+        callbackQuery.id, chatId, message.message_id, sessionId
+      ),
       handlePlanImplement: async (answerId) => this.handlePlanResultActionCallback(
         callbackQuery.id,
         chatId,
@@ -2053,6 +2059,9 @@ export class BridgeService {
       },
       handleInspect: async () => {
         await this.handleInspect(chatId);
+      },
+      handleNotes: async () => {
+        await this.runtimeSurfaceController.handleNotes(chatId);
       },
       handleRuntime: async () => {
         await this.handleRuntime(chatId);
@@ -4134,7 +4143,10 @@ function buildInspectPayloadFromThreadHistory(
           break;
         }
         if (phase === "commentary") {
-          pushHistorySummary(completedCommentary, text);
+          const commentaryText = normalizeNullableText(text);
+          if (commentaryText && completedCommentary.at(-1) !== commentaryText) {
+            completedCommentary.push(commentaryText);
+          }
         } else if (phase === "final_answer") {
           finalMessageAvailable = true;
         }

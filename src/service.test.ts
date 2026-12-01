@@ -4376,6 +4376,67 @@ test("inspect returns an honest fallback when the active session has no activity
   }
 });
 
+test("notes recover all full commentary from saved history and page newest to oldest", async () => {
+  const { service, store, cleanup } = await createServiceContext();
+  const messages: Array<{ text: string; replyMarkup?: any }> = [];
+  const notes = Array.from({ length: 18 }, (_, index) => `Saved statement ${index + 1}: ${"Full note detail. ".repeat(70)}END_${index + 1}`);
+  try {
+    const session = authorizeChatWithSession(store, "chat-1");
+    store.updateSessionThreadId(session.sessionId, "notes-history-thread");
+    store.updateSessionStatus(session.sessionId, "idle", { lastTurnId: "notes-history-turn", lastTurnStatus: "completed" });
+    (service as any).appServer = {
+      isRunning: true,
+      readThread: async () => ({ thread: { turns: [{
+        id: "notes-history-turn", status: "completed", items: [
+          ...notes.map((text, index) => ({ id: `note-${index}`, type: "agentMessage", phase: "commentary", text })),
+          { id: "reason", type: "reasoning", text: "PRIVATE_REASONING" },
+          { id: "final", type: "agentMessage", phase: "final_answer", text: "FINAL_ANSWER" }
+        ]
+      }] } })
+    };
+    (service as any).api = {
+      sendMessage: async (_chat: string, text: string, options?: any) => {
+        messages.push({ text, replyMarkup: options?.replyMarkup });
+        return createFakeTelegramMessage(402, text);
+      },
+      editMessageText: async (_chat: string, messageId: number, text: string, options?: any) => {
+        messages.push({ text, replyMarkup: options?.replyMarkup });
+        return createFakeTelegramMessage(messageId, text);
+      },
+      answerCallbackQuery: async () => {}
+    };
+    const payload = await (service as any).buildHistoricalInspectRenderPayload(store.getSessionById(session.sessionId));
+    assert.deepEqual(payload.snapshot.completedCommentary, notes);
+    await (service as any).routeCommand("chat-1", "notes", "");
+    assert.match(messages[0]?.text ?? "", /18\. Saved statement 18/);
+    let page = 0;
+    for (let step = 0; step < 40; step += 1) {
+      const current = messages.at(-1)!;
+      const buttons = current.replyMarkup.inline_keyboard.flat();
+      assert.deepEqual(buttons.map((button: any) => button.text), ["Prev", "Next", "Refresh"]);
+      const next = parseCallbackData(buttons[1].callback_data);
+      assert.equal(next?.kind, "notes_page");
+      if (next?.kind !== "notes_page" || next.page === page) break;
+      assert.equal(next.page, page + 1);
+      page = next.page;
+      await (service as any).runtimeSurfaceController.handleNotesPageCallback("next", "chat-1", 402, next.sessionId, next.page);
+    }
+    assert.ok(page > 1);
+    assert.match(messages.at(-1)?.text ?? "", /1\. Saved statement 1: /);
+    assert.match(messages.at(-1)?.text ?? "", /END_1/);
+    const combined = messages.map((entry) => entry.text).join("\n");
+    assert.doesNotMatch(combined, /PRIVATE_REASONING|FINAL_ANSWER/);
+    let previous = -1;
+    for (let number = 18; number >= 1; number -= 1) {
+      const position = combined.indexOf(`${number}. Saved statement ${number}: `);
+      assert.ok(position > previous, `Statement ${number} is accessible in descending order`);
+      previous = position;
+    }
+  } finally {
+    await cleanup();
+  }
+});
+
 test("inspect falls back to thread history for completed sessions without a live activity snapshot", async () => {
   const { service, store, cleanup } = await createServiceContext();
   const sent: Array<{ text: string; parseMode?: string }> = [];

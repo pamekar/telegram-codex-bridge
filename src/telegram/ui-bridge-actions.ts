@@ -23,6 +23,10 @@ const BRIDGE_COMMAND_ACTION_LABELS: Record<
     zh: "Inspect",
     en: "Inspect"
   },
+  notes: {
+    zh: "说明",
+    en: "Notes"
+  },
   interrupt: {
     zh: "Stopoperation",
     en: "Interrupt"

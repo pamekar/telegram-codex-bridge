@@ -37,6 +37,7 @@ import {
   encodeInspectCloseCallback,
   encodeInspectExpandCallback,
   encodeInspectPageCallback,
+  encodeNotesPageCallback,
   encodeInteractionAnswerCollapseCallback,
   encodeInteractionAnswerExpandCallback,
   encodeInteractionCancelCallback,
@@ -603,7 +604,7 @@ function buildRuntimeSurfaceFooter(language: UiLanguage): string {
 }
 
 function buildRuntimeHubFooter(_language: UiLanguage): string {
-  return "💡 <i>/status | /inspect | /interrupt</i>";
+  return "💡 <i>/notes | /inspect | /interrupt</i>";
 }
 
 function buildRuntimeHubSessionLabel(sessionName: string, displayIndex: number | null | undefined): string {
@@ -669,7 +670,7 @@ export function buildRuntimeHubReplyMarkup(options: {
   planExpanded?: boolean;
   agentEntries?: CollabAgentStateSnapshot[];
   agentsExpanded?: boolean;
-  bridgeActions?: Array<{ command: "cancel" | "hub" | "status" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }>;
+  bridgeActions?: Array<{ command: "cancel" | "hub" | "status" | "notes" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }>;
 }): TelegramInlineKeyboardMarkup {
   const language = options.language ?? "zh";
   const rows: TelegramInlineKeyboardMarkup["inline_keyboard"] = [];
@@ -733,7 +734,7 @@ function appendHubSecondaryButtons(
   agentEntries: CollabAgentStateSnapshot[] | undefined,
   agentsExpanded: boolean | undefined,
   language: UiLanguage,
-  bridgeActions?: Array<{ command: "cancel" | "hub" | "status" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }>
+  bridgeActions?: Array<{ command: "cancel" | "hub" | "status" | "notes" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }>
 ): void {
   const buttons: TelegramInlineKeyboardMarkup["inline_keyboard"][number] = [];
 
@@ -916,6 +917,39 @@ export function buildRuntimePreferencesMessage(options: RuntimePreferencesView):
   };
 }
 
+export function buildNotesViewMessage(options: {
+  sessionId: string;
+  sessionName: string;
+  notes: readonly string[];
+  page: number;
+}): { text: string; replyMarkup: TelegramInlineKeyboardMarkup; totalPages: number } {
+  const summary = [
+    formatHtmlHeading("Additional Notes"),
+    formatHtmlField("Session: ", truncateText(options.sessionName, 120)),
+    "Newest notes first."
+  ].join("\n");
+  const notes = options.notes.filter((note) => note.trim().length > 0);
+  const html = summary + "\n\n" + (notes.length > 0
+    ? notes.map((note, index) => `${index + 1}. ${escapeHtml(note.trim())}`).reverse().join("\n\n")
+    : "No additional notes yet.");
+  const pages = paginateInspectHtml(html);
+  const safePage = Math.min(Math.max(options.page, 0), pages.length - 1);
+  const rows: TelegramInlineKeyboardMarkup["inline_keyboard"] = [[
+    { text: "Prev", callback_data: encodeNotesPageCallback(options.sessionId, Math.max(0, safePage - 1)) },
+    { text: "Next", callback_data: encodeNotesPageCallback(options.sessionId, Math.min(pages.length - 1, safePage + 1)) },
+    { text: "Refresh", callback_data: encodeNotesPageCallback(options.sessionId, 0) }
+  ]];
+  return {
+    text: pages[safePage] + (pages.length > 1 ? "\n\n" + formatHtmlField("Notes page: ", String(safePage + 1) + "/" + String(pages.length)) : ""),
+    replyMarkup: { inline_keyboard: rows },
+    totalPages: pages.length
+  };
+}
+
+export function buildNotesClosedMessage(): string {
+  return "<b>Additional notes closed.</b>\nSend /notes to view them again.";
+}
+
 export function buildInspectViewMessage(options: RuntimeInspectView & RuntimeInspectControlsView): {
   text: string;
   replyMarkup: TelegramInlineKeyboardMarkup;
@@ -1083,7 +1117,7 @@ function appendInteractionHubHint(lines: string[], hubHint?: string | null): voi
 
 function appendBridgeActionRows(
   rows: TelegramInlineKeyboardMarkup["inline_keyboard"],
-  actions: readonly { command: "cancel" | "hub" | "status" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }[] | undefined,
+  actions: readonly { command: "cancel" | "hub" | "status" | "notes" | "inspect" | "interrupt" | "commands"; style?: "default" | "primary" }[] | undefined,
   language: UiLanguage,
   options?: {
     chunkSize?: number;

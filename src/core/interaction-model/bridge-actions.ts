@@ -2,6 +2,7 @@ export type BridgeCommandAction =
   | "cancel"
   | "hub"
   | "status"
+  | "notes"
   | "inspect"
   | "interrupt"
   | "commands";

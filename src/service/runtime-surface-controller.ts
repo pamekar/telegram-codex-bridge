@@ -32,6 +32,8 @@ import {
   buildInspectClosedMessage,
   buildInspectText,
   buildInspectViewMessage,
+  buildNotesViewMessage,
+  buildNotesClosedMessage,
   buildRuntimeHubMessage,
   buildRuntimeHubReplyMarkup,
   buildPlanResultConsumedNotice,
@@ -1493,7 +1495,7 @@ export class RuntimeSurfaceController {
           agentsExpanded: !options?.compactFocused && visibleState.agentsExpanded,
           ...(this.deps.preferBridgeCommandButtons ? {
             bridgeActions: [
-              { command: "status" as const },
+              { command: "notes" as const },
               { command: "inspect" as const },
               { command: "interrupt" as const },
               { command: "commands" as const }
@@ -1646,7 +1648,7 @@ export class RuntimeSurfaceController {
           agentsExpanded: false,
           ...(this.deps.preferBridgeCommandButtons ? {
             bridgeActions: [
-              { command: "status" as const },
+              { command: "notes" as const },
               { command: "inspect" as const },
               { command: "interrupt" as const },
               { command: "commands" as const }
@@ -3437,6 +3439,60 @@ export class RuntimeSurfaceController {
       }))
     );
     await this.finishBridgeOwnedCallbackRender(callbackQueryId, result);
+  }
+
+  async handleNotes(chatId: string, sessionId?: string): Promise<void> {
+    const store = this.deps.getStore();
+    if (!store) {
+      return;
+    }
+    const session = sessionId ? this.getInspectableSession(chatId, sessionId) : store.getActiveSession(chatId);
+    if (!session) {
+      await this.deps.safeSendMessage(chatId, "No active session. Use /new to start one.");
+      return;
+    }
+    const payload = await this.getInspectRenderPayload(session);
+    const rendered = buildNotesViewMessage({
+      sessionId: session.sessionId,
+      sessionName: session.displayName,
+      notes: payload?.snapshot.completedCommentary ?? [],
+      page: 0
+    });
+    if (!await this.deps.safeSendHtmlMessage(chatId, rendered.text, rendered.replyMarkup)) {
+      await this.deps.safeSendMessage(chatId, buildInspectPlainTextFallback(rendered.text));
+    }
+  }
+
+  async handleNotesPageCallback(
+    callbackQueryId: string, chatId: string, messageId: number, sessionId: string, page: number
+  ): Promise<void> {
+    const session = this.getInspectableSession(chatId, sessionId);
+    if (!session) {
+      await this.deps.safeAnswerCallbackQuery(callbackQueryId, "This button has expired. Please resend /notes.");
+      return;
+    }
+    const payload = await this.getInspectRenderPayload(session);
+    const rendered = buildNotesViewMessage({
+      sessionId, sessionName: session.displayName, notes: payload?.snapshot.completedCommentary ?? [], page
+    });
+    const result = await this.deps.safeEditHtmlMessageText(chatId, messageId, rendered.text, rendered.replyMarkup);
+    if (isTelegramEditCommitted(result)) {
+      await this.deps.safeAnswerCallbackQuery(callbackQueryId);
+      return;
+    }
+    const sent = await this.deps.safeSendMessage(chatId, buildInspectPlainTextFallback(rendered.text));
+    await this.deps.safeAnswerCallbackQuery(callbackQueryId, sent ? "Notes sent as plain text." : "Unable to update notes. Please try again.");
+  }
+
+  async handleNotesCloseCallback(
+    callbackQueryId: string, chatId: string, messageId: number, sessionId: string
+  ): Promise<void> {
+    if (!this.getInspectableSession(chatId, sessionId)) {
+      await this.deps.safeAnswerCallbackQuery(callbackQueryId, "This button has expired. Please resend /notes.");
+      return;
+    }
+    const result = await this.deps.safeEditHtmlMessageText(chatId, messageId, buildNotesClosedMessage());
+    await this.deps.safeAnswerCallbackQuery(callbackQueryId, isTelegramEditCommitted(result) ? undefined : "Unable to close notes. Please try again.");
   }
 
   async handleInspect(chatId: string, sessionId?: string): Promise<void> {

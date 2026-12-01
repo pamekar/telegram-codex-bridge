@@ -60,6 +60,8 @@ export interface BridgeCallbackRouterHandlers {
   handleLanguageClose(): Promise<void>;
   handleInspectView(sessionId: string, options: { collapsed: boolean; page: number }): Promise<void>;
   handleInspectClose(sessionId: string): Promise<void>;
+  handleNotesPage(sessionId: string, page: number): Promise<void>;
+  handleNotesClose(sessionId: string): Promise<void>;
   handlePlanImplement(answerId: string): Promise<void>;
   handleRollbackList(sessionId: string, page: number): Promise<void>;
   handleRollbackPick(sessionId: string, page: number, targetIndex: number): Promise<void>;
@@ -269,6 +271,12 @@ export async function routeBridgeCallback(
       return;
     case "inspect_close":
       await handlers.handleInspectClose(parsed.sessionId);
+      return;
+    case "notes_page":
+      await handlers.handleNotesPage(parsed.sessionId, parsed.page);
+      return;
+    case "notes_close":
+      await handlers.handleNotesClose(parsed.sessionId);
       return;
     case "plan_implement":
       await handlers.handlePlanImplement(parsed.answerId);

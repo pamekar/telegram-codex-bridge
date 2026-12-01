@@ -15,6 +15,7 @@ export type TelegramCommandHandlerKey =
   | "sendWhere"
   | "handleInterrupt"
   | "handleInspect"
+  | "handleNotes"
   | "handleRuntime"
   | "handleLanguage"
   | "handleUse"
@@ -112,6 +113,7 @@ const TELEGRAM_COMMAND_ENTRIES: LocalizedTelegramCommandEntry[] = [
   { command: "thread", handler: "handleThread", description: { zh: "设置线程名称或元数据", en: "Set thread name or metadata" }, helpLines: [{ zh: "/thread name <名称> 或 /thread meta branch=<分支> sha=<提交> origin=<URL> 或 /thread clean-terminals", en: "/thread name <name> or /thread meta branch=<branch> sha=<commit> origin=<url> or /thread clean-terminals" }] },
   { command: "where", handler: "sendWhere", description: { zh: "查看当前会话、项目和定位 ID", en: "Show current session and IDs" }, helpLines: [{ zh: "/where 查看当前会话、项目和定位 ID", en: "/where Show the current session, project, and IDs" }], panel: { group: "help_status", selectable: true, shortLabel: { zh: "定位", en: "Where" } } },
   { command: "inspect", handler: "handleInspect", description: { zh: "查看当前任务详情", en: "Inspect the current task" }, helpLines: [{ zh: "/inspect 查看当前任务详情", en: "/inspect Inspect the current task" }], panel: { group: "help_status", selectable: true, shortLabel: { zh: "详情", en: "Inspect" } } },
+  { command: "notes", handler: "handleNotes", description: { zh: "查看任务的补充说明", en: "Show the task's additional notes" }, helpLines: [{ zh: "/notes 直接查看任务的补充说明", en: "/notes Show additional notes without command logs" }], panel: { group: "help_status", selectable: true, shortLabel: { zh: "说明", en: "Notes" } } },
   { command: "runtime", handler: "handleRuntime", description: { zh: "配置运行状态卡片摘要", en: "Configure runtime card fields" }, helpLines: [{ zh: "/runtime 配置运行状态卡片顶部摘要行", en: "/runtime Configure the runtime-card field list" }], panel: { group: "help_status", selectable: true, shortLabel: { zh: "Runtime", en: "Runtime" } } },
   { command: "language", handler: "handleLanguage", description: { zh: "切换桥接界面语言", en: "Change bridge UI language" }, helpLines: [{ zh: "/language 切换桥接界面语言", en: "/language Change bridge UI language" }], panel: { group: "help_status", selectable: true, shortLabel: { zh: "语言", en: "Language" } } },
   { command: "interrupt", handler: "handleInterrupt", description: { zh: "停止当前正在执行的操作", en: "Interrupt the current operation" }, helpLines: [{ zh: "/interrupt 停止当前正在执行的操作", en: "/interrupt Interrupt the current operation" }], panel: { group: "control", selectable: true, shortLabel: { zh: "中断", en: "Interrupt" } } },

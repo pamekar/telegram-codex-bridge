@@ -316,8 +316,9 @@ export class ActivityTracker {
         this.pushTransition(receivedAt, "item", summary);
         if (completedItemType === "agentMessage" && isCommentaryAgentMessagePhase(notification.itemPhase)) {
           const commentaryText = normalizeNullableText(notification.itemText);
-          if (commentaryText) {
-            this.pushUniqueSummary(this.completedCommentary, commentaryText);
+          if (commentaryText && this.completedCommentary.at(-1) !== commentaryText) {
+            // Notes are paginated separately, so retain every completed note for the turn.
+            this.completedCommentary.push(commentaryText);
           }
         }
         if (completedItemType === "planning" && notification.itemText) {

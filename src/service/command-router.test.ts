@@ -19,6 +19,7 @@ function createHandlers(calls: string[]) {
     sendWhere: async () => { calls.push("sendWhere"); },
     handleInterrupt: async () => { calls.push("handleInterrupt"); },
     handleInspect: async () => { calls.push("handleInspect"); },
+    handleNotes: async () => { calls.push("handleNotes"); },
     handleRuntime: async () => { calls.push("handleRuntime"); },
     handleLanguage: async () => { calls.push("handleLanguage"); },
     handleUse: async () => { calls.push("handleUse"); },

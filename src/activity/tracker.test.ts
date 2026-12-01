@@ -4,6 +4,29 @@ import assert from "node:assert/strict";
 import { ActivityTracker } from "./tracker.js";
 import { classifyNotification } from "../codex/notification-classifier.js";
 
+test("notes retain every completed commentary beyond five while operational summaries stay bounded", () => {
+  const tracker = new ActivityTracker({ threadId: "notes-thread", turnId: "notes-turn" });
+  const notes = Array.from({ length: 120 }, (_, index) => `Note ${index + 1}: ${"Full commentary text. ".repeat(50)}END_${index + 1}`);
+  for (const [index, text] of notes.entries()) {
+    tracker.apply(classifyNotification("item/completed", {
+      threadId: "notes-thread", turnId: "notes-turn",
+      item: { id: `note-${index}`, type: "agentMessage", phase: "commentary", text }
+    }));
+    tracker.apply(classifyNotification("item/started", {
+      threadId: "notes-thread", turnId: "notes-turn",
+      item: { id: `search-${index}`, type: "webSearch", query: `Query ${index}` }
+    }));
+    tracker.apply(classifyNotification("item/webSearch/progress", {
+      threadId: "notes-thread", turnId: "notes-turn", itemId: `search-${index}`, message: `Query ${index}`
+    }));
+  }
+  const snapshot = tracker.getInspectSnapshot();
+  assert.deepEqual(snapshot.completedCommentary, notes);
+  assert.equal(snapshot.recentWebSearches.length, 5);
+  snapshot.completedCommentary.pop();
+  assert.equal(tracker.getInspectSnapshot().completedCommentary.length, 120);
+});
+
 test("reduces a turn from start through progress to completion", () => {
   const tracker = new ActivityTracker({
     threadId: "thread-1",

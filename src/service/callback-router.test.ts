@@ -157,6 +157,8 @@ function createHandlers(calls: Call[]) {
     handleInspectView: async (sessionId: string, options: { collapsed: boolean; page: number }) => {
       calls.push({ name: "handleInspectView", args: [sessionId, options] });
     },
+    handleNotesPage: async (sessionId: string, page: number) => { calls.push({ name: "handleNotesPage", args: [sessionId, page] }); },
+    handleNotesClose: async (sessionId: string) => { calls.push({ name: "handleNotesClose", args: [sessionId] }); },
     handleInspectClose: async (sessionId: string) => {
       calls.push({ name: "handleInspectClose", args: [sessionId] });
     },
@@ -412,4 +414,15 @@ test("rollback and interaction callbacks keep their parsed payloads intact", asy
     await routeBridgeCallback(parsed, createHandlers(calls));
     assert.deepEqual(calls, expected);
   }
+});
+
+test("notes page and close callbacks route independently of inspect", async () => {
+  const calls: Call[] = [];
+  const handlers = createHandlers(calls);
+  await routeBridgeCallback({ kind: "notes_page", sessionId: "session-notes", page: 3 }, handlers);
+  await routeBridgeCallback({ kind: "notes_close", sessionId: "session-notes" }, handlers);
+  assert.deepEqual(calls, [
+    { name: "handleNotesPage", args: ["session-notes", 3] },
+    { name: "handleNotesClose", args: ["session-notes"] }
+  ]);
 });

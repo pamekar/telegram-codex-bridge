@@ -943,7 +943,7 @@ test("buildRuntimeHubMessage renders slot-based live sections with stable slot n
   assert.doesNotMatch(text, /Folder: telegram-codex-bridge/u);
   assert.doesNotMatch(text, /<i>\(状态: Running · 查看中\)<\/i>/u);
   assert.doesNotMatch(text, /<b>\[当前输入会话\]<\/b>/u);
-  assert.match(text, /💡 <i>\/status \| \/inspect \| \/interrupt<\/i>/u);
+  assert.match(text, /💡 <i>\/notes \| \/inspect \| \/interrupt<\/i>/u);
 });
 
 test("buildRuntimeHubMessage renders redesigned in-hub plan and agent detail modules", () => {

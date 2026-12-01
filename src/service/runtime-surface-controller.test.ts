@@ -177,6 +177,9 @@ async function createControllerContext(options: {
   buildRuntimeStatusLine?: (sessionId: string, inspect: InspectSnapshot) => string[];
   buildPendingInteractionSummaries?: (activeSession: { sessionId: string }) => Array<{ id: string }>;
   handleRecoveryHubVisible?: (chatId: string) => void;
+  inspectSnapshot?: () => InspectSnapshot | null;
+  historicalSnapshot?: () => InspectSnapshot | null;
+  notesSendResult?: boolean;
 } = {}) {
   const root = await mkdtemp(join(tmpdir(), "ctb-runtime-surface-test-"));
   const paths = createTestPaths(root);
@@ -195,6 +198,8 @@ async function createControllerContext(options: {
   const syncCurrentSessionCardReasons: string[] = [];
   const deletedMessages: number[] = [];
   const traceEvents: string[] = [];
+  const notesHtml: string[] = [];
+  const plainMessages: string[] = [];
   let nextMessageId = options.initialSentMessageId ?? 1000;
 
   const controller = new RuntimeSurfaceController({
@@ -202,13 +207,19 @@ async function createControllerContext(options: {
     getStore: () => store,
     preferBridgeCommandButtons: false,
     listActiveTurns: () => (options.listActiveTurns?.() ?? []) as never[],
-    getActiveInspectActivity: () => null,
+    getActiveInspectActivity: () => {
+      const snapshot = options.inspectSnapshot?.();
+      return snapshot ? { tracker: { getInspectSnapshot: () => snapshot }, statusCard: null } : null;
+    },
     getRecentActivity: () => null,
-    getHistoricalInspectPayload: async () => null,
+    getHistoricalInspectPayload: async () => {
+      const snapshot = options.historicalSnapshot?.();
+      return snapshot ? { snapshot, commands: [], note: null } : null;
+    },
     buildPendingInteractionSummaries: (activeSession) => options.buildPendingInteractionSummaries?.(activeSession as never) as never[] ?? [],
     buildAnsweredInteractionSummaries: () => [],
-    safeSendMessage: async () => true,
-    safeSendHtmlMessage: async () => true,
+    safeSendMessage: async (_chatId, text) => { plainMessages.push(text); return true; },
+    safeSendHtmlMessage: async (_chatId, html) => { notesHtml.push(html); return options.notesSendResult ?? true; },
     safeSendHtmlMessageResult: async (chatId, html, replyMarkup) => {
       if (options.safeSendHtmlMessageResult) {
         return await options.safeSendHtmlMessageResult(chatId, html, replyMarkup);
@@ -275,6 +286,8 @@ async function createControllerContext(options: {
     syncCurrentSessionCardReasons,
     deletedMessages,
     traceEvents,
+    notesHtml,
+    plainMessages,
     cleanup: async () => {
       controller.disposeAllRuntimeHubs();
       store.close();
@@ -3668,4 +3681,71 @@ test("RuntimeSurfaceController does not switch active session when paging persis
   } finally {
     await cleanup();
   }
+});
+
+test("notes expose assistant commentary directly and refresh without leaking command activity", async () => {
+  let snapshot = createInspectSnapshot({
+    completedCommentary: ["Earlier assistant note", "Latest assistant note"],
+    recentCommandSummaries: ["PRIVATE_COMMAND_LOG"],
+    recentMcpSummaries: ["PRIVATE_TOOL_LOG"],
+    planSnapshot: ["PRIVATE_PLAN_LOG"]
+  });
+  const context = await createControllerContext({ inspectSnapshot: () => snapshot });
+  const { controller, store, notesHtml, editedHtml, callbackAnswers, cleanup } = context;
+  try {
+    const session = store.createSession({ chatId: "chat-1", projectName: "Project", projectPath: "/tmp/project" });
+    store.confirmPendingAuthorization({ platform: "telegram", userId: "test-user", chatId: "chat-1", username: null, telegramUserId: "test-user", telegramChatId: "chat-1", telegramUsername: null, displayName: "Test", firstSeenAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expired: false });
+    store.setActiveSession("chat-1", session.sessionId);
+    await controller.handleNotes("chat-1");
+    assert.match(notesHtml[0] ?? "", /Latest assistant note/);
+    assert.doesNotMatch(notesHtml[0] ?? "", /PRIVATE_COMMAND_LOG|PRIVATE_TOOL_LOG|PRIVATE_PLAN_LOG/);
+    snapshot = createInspectSnapshot({ completedCommentary: ["Earlier assistant note", "Latest assistant note", "A freshly completed note"] });
+    await controller.handleNotesPageCallback("refresh", "chat-1", 20, session.sessionId, 0);
+    const refreshed = editedHtml.at(-1)?.html ?? "";
+    assert.match(refreshed, /3\. A freshly completed note/);
+    assert.ok(refreshed.indexOf("3. A freshly completed note") < refreshed.indexOf("2. Latest assistant note"));
+    assert.match(refreshed, /1\. Earlier assistant note/);
+    assert.equal(callbackAnswers.at(-1), undefined);
+    await controller.handleNotesCloseCallback("close", "chat-1", 20, session.sessionId);
+    assert.match(editedHtml.at(-1)?.html ?? "", /Additional notes closed/);
+  } finally { await cleanup(); }
+});
+
+test("notes remain available from historical inspect data after live tracking is gone", async () => {
+  const context = await createControllerContext({ historicalSnapshot: () => createInspectSnapshot({ completedCommentary: ["Saved progress note"], recentCommandSummaries: ["HISTORICAL_COMMAND"] }) });
+  try {
+    const session = context.store.createSession({ chatId: "chat-1", projectName: "Project", projectPath: "/tmp/project" });
+    context.store.confirmPendingAuthorization({ platform: "telegram", userId: "test-user", chatId: "chat-1", username: null, telegramUserId: "test-user", telegramChatId: "chat-1", telegramUsername: null, displayName: "Test", firstSeenAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expired: false });
+    context.store.setActiveSession("chat-1", session.sessionId);
+    await context.controller.handleNotes("chat-1");
+    assert.match(context.notesHtml[0] ?? "", /Saved progress note/);
+    assert.doesNotMatch(context.notesHtml[0] ?? "", /HISTORICAL_COMMAND/);
+  } finally { await context.cleanup(); }
+});
+
+test("notes callbacks reject sessions belonging to a different chat", async () => {
+  const context = await createControllerContext({ inspectSnapshot: () => createInspectSnapshot({ completedCommentary: ["Owned note"] }) });
+  try {
+    const session = context.store.createSession({ chatId: "chat-1", projectName: "Project", projectPath: "/tmp/project" });
+    await context.controller.handleNotesPageCallback("foreign-page", "other-chat", 20, session.sessionId, 0);
+    await context.controller.handleNotesCloseCallback("foreign-close", "other-chat", 20, session.sessionId);
+    assert.equal(context.editedHtml.length, 0);
+    assert.equal(context.notesHtml.length, 0);
+    assert.equal(context.callbackAnswers.length, 2);
+    assert.ok(context.callbackAnswers.every((answer) => answer?.includes("expired")));
+  } finally { await context.cleanup(); }
+});
+
+test("notes handle missing sessions, empty histories and Telegram HTML fallback", async () => {
+  const context = await createControllerContext({ notesSendResult: false });
+  try {
+    await context.controller.handleNotes("chat-1");
+    assert.match(context.plainMessages[0] ?? "", /No active session/);
+    const session = context.store.createSession({ chatId: "chat-1", projectName: "Project", projectPath: "/tmp/project" });
+    context.store.confirmPendingAuthorization({ platform: "telegram", userId: "test-user", chatId: "chat-1", username: null, telegramUserId: "test-user", telegramChatId: "chat-1", telegramUsername: null, displayName: "Test", firstSeenAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), expired: false });
+    context.store.setActiveSession("chat-1", session.sessionId);
+    await context.controller.handleNotes("chat-1");
+    assert.match(context.notesHtml[0] ?? "", /No additional notes yet/);
+    assert.match(context.plainMessages.at(-1) ?? "", /No additional notes yet/);
+  } finally { await context.cleanup(); }
 });

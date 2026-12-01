@@ -67,6 +67,8 @@ export type ParsedCallbackData =
   | { kind: "inspect_collapse"; sessionId: string }
   | { kind: "inspect_page"; sessionId: string; page: number }
   | { kind: "inspect_close"; sessionId: string }
+  | { kind: "notes_page"; sessionId: string; page: number }
+  | { kind: "notes_close"; sessionId: string }
   | { kind: "plan_implement"; answerId: string }
   | { kind: "rollback_page"; sessionId: string; page: number }
   | { kind: "rollback_pick"; sessionId: string; page: number; targetIndex: number }
@@ -414,6 +416,14 @@ export function encodeInspectPageCallback(sessionId: string, page: number): stri
   return ensureTelegramCallbackDataLimit(`v4:in:p:${sessionId}:${encodeInteractionIndex(page)}`);
 }
 
+export function encodeNotesPageCallback(sessionId: string, page: number): string {
+  return ensureTelegramCallbackDataLimit("v4:nt:p:" + sessionId + ":" + encodeInteractionIndex(page));
+}
+
+export function encodeNotesCloseCallback(sessionId: string): string {
+  return ensureTelegramCallbackDataLimit("v4:nt:x:" + sessionId);
+}
+
 export function encodeInspectCloseCallback(sessionId: string): string {
   return ensureTelegramCallbackDataLimit(`v4:in:x:${sessionId}`);
 }
@@ -714,6 +724,19 @@ export function parseCallbackData(data: string): ParsedCallbackData | null {
       return { kind: "language_close" };
     }
 
+    return null;
+  }
+
+  if (parts[0] === "v4" && parts[1] === "nt") {
+    if (parts.length === 5 && parts[2] === "p" && parts[3] && parts[4]) {
+      const page = decodeInteractionIndex(parts[4]);
+      if (page !== null) {
+        return { kind: "notes_page", sessionId: parts[3], page };
+      }
+    }
+    if (parts.length === 4 && parts[2] === "x" && parts[3]) {
+      return { kind: "notes_close", sessionId: parts[3] };
+    }
     return null;
   }
 
