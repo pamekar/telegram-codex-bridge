@@ -3,7 +3,7 @@ import { access, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/p
 import { basename, extname, join, resolve } from "node:path";
 
 import type { CodexAppServerClient, UserInput } from "../codex/app-server.js";
-import { transcribeLocalVoice } from "./local-voice-transcriber.js";
+import { transcribeLocalVoiceWithSource } from "./local-voice-transcriber.js";
 
 import type { BridgeConfig } from "../config.js";
 import type { BridgeCommandActionView } from "../core/interaction-model/bridge-actions.js";
@@ -62,7 +62,7 @@ interface PendingRichInputComposer {
 
 interface VoiceTranscriptionResult {
   transcript: string;
-  source: "openai" | "realtime" | "faster-whisper" | "local";
+  source: "openai" | "realtime" | "faster-whisper" | "parakeet" | "local";
 }
 
 interface VoiceProcessingTask {
@@ -785,14 +785,17 @@ export class RichInputAdapter {
   }
 
   private async transcribeVoiceLocally(localVoicePath: string, chatId: string): Promise<VoiceTranscriptionResult> {
-    return {
-      transcript: await transcribeLocalVoice(localVoicePath, this.deps.config, undefined, async (progress) => {
-        const percent = Math.min(99, Math.floor(progress.processedSeconds / progress.totalSeconds * 100));
-        await this.deps.safeSendMessage(chatId,
-          `Transcribing voice note: ${percent}% (${Math.round(progress.processedSeconds)}s of ${Math.round(progress.totalSeconds)}s).`);
-      }),
-      source: "local"
-    };
+    const started = Date.now();
+    const result = await transcribeLocalVoiceWithSource(localVoicePath, this.deps.config, undefined, async (progress) => {
+      const percent = Math.min(99, Math.floor(progress.processedSeconds / progress.totalSeconds * 100));
+      await this.deps.safeSendMessage(chatId,
+        `Transcribing voice note: ${percent}% (${Math.round(progress.processedSeconds)}s of ${Math.round(progress.totalSeconds)}s).`);
+    });
+    await this.deps.logger.info("local voice transcription completed", {
+      source: result.source, elapsedMs: Date.now() - started,
+      ...(result.fallbackReason ? { fallbackReason: result.fallbackReason } : {})
+    });
+    return result;
   }
 
   private async transcribeVoiceWithOpenAi(localVoicePath: string): Promise<VoiceTranscriptionResult> {

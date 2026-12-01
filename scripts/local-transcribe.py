@@ -198,9 +198,15 @@ def serve_worker(args):
         try:
             check_cancelled()
             health[backend]["requests"] += 1
-            result = transcribe(SimpleNamespace(audio=request["audio"], backend=backend,
+            watchdog = threading.Timer(max(1, deadline - time.time()) + 1, lambda: os._exit(1))
+            watchdog.daemon = True
+            watchdog.start()
+            try:
+                result = transcribe(SimpleNamespace(audio=request["audio"], backend=backend,
                                                language=request.get("language", "en")), recognizers[backend],
-                                check_cancelled, progress)
+                                    check_cancelled, progress)
+            finally:
+                watchdog.cancel()
         finally:
             health[backend]["active"] = None
             inference_lock.release()

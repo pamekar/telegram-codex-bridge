@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transcribeLocalVoice } from "./local-voice-transcriber.js";
+import { transcribeLocalVoice, transcribeLocalVoiceWithSource } from "./local-voice-transcriber.js";
 
 test("local voice transcription passes paths as arguments and parses only transcript JSON", async () => {
   const transcript = await transcribeLocalVoice("/tmp/voice $(unsafe).ogg", {
@@ -139,4 +139,20 @@ test("worker progress is reported only for this recording and polling stops afte
   t.mock.timers.tick(30_000);
   await new Promise(setImmediate);
   assert.equal(polls, 2);
+});
+
+test("a stopped shared worker falls back to a separate local Whisper process and reports its source", async () => {
+ const calls: string[] = [];
+ const result = await transcribeLocalVoiceWithSource("voice.ogg", {
+   voiceTranscriptionProvider: "parakeet", voiceLocalTranscribeBin: "/worker/helper", voiceWhisperPythonBin: "/venv/python"
+ }, async (bin, args) => {
+   calls.push(bin);
+   if (bin === "/worker/helper") throw Object.assign(new Error("Connection refused"), { code: "ECONNREFUSED" });
+   assert.equal(args[0], "-c");
+   return { stdout: '{"text":"Emergency local transcript"}' };
+ });
+ assert.deepEqual(calls, ["/worker/helper", "/worker/helper", "/venv/python"]);
+ assert.equal(result.source, "faster-whisper");
+ assert.equal(result.transcript, "Emergency local transcript");
+ assert.match(result.fallbackReason ?? "", /Connection refused/);
 });

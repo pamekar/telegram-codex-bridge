@@ -504,12 +504,19 @@ export async function probeReadiness(options: {
         const health: unknown = JSON.parse(probe.stdout);
         details.voiceLocalAvailable = probe.exitCode === 0 && health !== null
           && typeof health === "object" && "ready" in health && health.ready === true;
+        if (!details.voiceLocalAvailable) {
+          const fallback = await deps.runCommand(config.voiceWhisperPythonBin || "python3", ["-c", "import faster_whisper"]);
+          details.voiceLocalAvailable = fallback.exitCode === 0;
+        }
       } else {
         const probe = await deps.runCommand(config.voiceWhisperPythonBin || "python3", ["-c", "import faster_whisper"]);
         details.voiceLocalAvailable = probe.exitCode === 0;
       }
     } catch {
-      details.voiceLocalAvailable = false;
+      try {
+        const fallback = await deps.runCommand(config.voiceWhisperPythonBin || "python3", ["-c", "import faster_whisper"]);
+        details.voiceLocalAvailable = fallback.exitCode === 0;
+      } catch { details.voiceLocalAvailable = false; }
     }
   } else if (config.voiceInputEnabled) {
     const resolvedFfmpeg = await deps.resolveCommand(config.voiceFfmpegBin);

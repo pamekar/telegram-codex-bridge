@@ -17,12 +17,25 @@ segments, _ = model.transcribe(sys.argv[1], language=sys.argv[3] or None, beam_s
 print(json.dumps({"text": " ".join(segment.text.strip() for segment in segments).strip()}))
 `;
 
+export interface LocalVoiceResult {
+  transcript: string;
+  source: "parakeet" | "faster-whisper";
+  fallbackReason?: string;
+}
+
 export async function transcribeLocalVoice(
+  audioPath: string, config: LocalVoiceConfig, run: LocalVoiceRunner = runPython,
+  onProgress?: (progress: { processedSeconds: number; totalSeconds: number }) => Promise<void>
+): Promise<string> {
+  return (await transcribeLocalVoiceWithSource(audioPath, config, run, onProgress)).transcript;
+}
+
+export async function transcribeLocalVoiceWithSource(
   audioPath: string,
   config: LocalVoiceConfig,
   run: LocalVoiceRunner = runPython,
   onProgress?: (progress: { processedSeconds: number; totalSeconds: number }) => Promise<void>
-): Promise<string> {
+): Promise<LocalVoiceResult> {
   let canonicalAudioPath = audioPath;
   if (onProgress) {
     try { canonicalAudioPath = realpathSync(audioPath); } catch { /* The runner reports unavailable files. */ }
@@ -54,18 +67,18 @@ async function transcribeWithFallback(
   audioPath: string,
   config: LocalVoiceConfig,
   run: LocalVoiceRunner
-): Promise<string> {
+): Promise<LocalVoiceResult> {
   // Parakeet and its fallback share one processing budget, including worker queue time.
   const deadline = Date.now() + TRANSCRIPTION_TIMEOUT_MS;
   let parakeetFailure: unknown;
-  if (config.voiceTranscriptionProvider === "parakeet") {
+  if (config.voiceTranscriptionProvider === "parakeet" && (config.voiceWhisperLanguage ?? "en") === "en") {
     const args = ["--backend", "parakeet", "--json", "--timeout-seconds", String(TRANSCRIPTION_TIMEOUT_MS / 1000)];
     if (config.voiceParakeetModel) args.push("--model-dir", config.voiceParakeetModel);
     args.push(audioPath);
     try {
       const { stdout } = await run(config.voiceLocalTranscribeBin || "local-transcribe", args,
         { timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" });
-      return parseTranscript(stdout, config, "Parakeet");
+      return { transcript: parseTranscript(stdout, config, "Parakeet"), source: "parakeet" };
     } catch (error) {
       const failure = error as { killed?: boolean; code?: string };
       if (failure.killed || failure.code === "ETIMEDOUT" || /timed out|processing deadline/iu.test(String(error))) {
@@ -76,7 +89,18 @@ async function transcribeWithFallback(
     }
   }
   try {
-    return await transcribeWhisper(audioPath, config, run, Math.max(1, deadline - Date.now()));
+    let transcript: string;
+    try {
+      transcript = await transcribeWhisper(audioPath, config, run, Math.max(1, deadline - Date.now()));
+    } catch (error) {
+      // A missing/stopped worker must not disable local voice. Other inference
+      // failures and timeouts are reported, rather than starting duplicate work.
+      if (config.voiceTranscriptionProvider !== "parakeet"
+          || !/ENOENT|ECONNREFUSED|ECONNRESET|No such file|Connection refused/.test(String(error instanceof Error ? error.cause ?? error : error))) throw error;
+      transcript = await transcribeWhisper(audioPath, { ...config, voiceTranscriptionProvider: "faster-whisper" }, run,
+        Math.max(1, deadline - Date.now()));
+    }
+    return { transcript, source: "faster-whisper", ...(parakeetFailure ? { fallbackReason: String(parakeetFailure) } : {}) };
   } catch (error) {
     if (parakeetFailure) {
       throw new Error(`Parakeet failed (${parakeetFailure}); faster-whisper fallback failed (${error})`, { cause: error });
