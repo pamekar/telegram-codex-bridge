@@ -56,9 +56,7 @@ export function formatGlobalRuntimeNotice(notification: GlobalRuntimeNotice): st
         ? `Codex Config warning：${notification.summary}${notification.detail ? `\n${notification.detail}` : ""}`
         : null;
     case "deprecation_notice":
-      return notification.summary
-        ? `Codex Deprecation notice：${notification.summary}${notification.detail ? `\n${notification.detail}` : ""}`
-        : null;
+      return null;
     case "model_rerouted":
       if (!notification.fromModel || !notification.toModel) {
         return null;

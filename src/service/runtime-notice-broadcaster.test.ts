@@ -30,7 +30,7 @@ test("RuntimeNoticeBroadcaster persists failed deliveries per chat binding", asy
   } as never);
 
   assert.equal(sent.length, 2);
-  assert.match(sent[0]?.text ?? "", /Codex 配置警告：bad config/u);
+  assert.match(sent[0]?.text ?? "", /Codex configuration warning: bad config/u);
   assert.equal(notices.length, 1);
   assert.equal(notices[0]?.chatId, "chat-fail");
   assert.equal(notices[0]?.type, "app_server_notice");
@@ -61,6 +61,33 @@ test("RuntimeNoticeBroadcaster skips notices that do not render a user-facing me
     fromModel: null,
     toModel: "gpt-5",
     reason: "policy"
+  } as never);
+
+  assert.deepEqual(sent, []);
+  assert.deepEqual(notices, []);
+});
+
+
+test("RuntimeNoticeBroadcaster does not send or queue developer deprecation notices", async () => {
+  const sent: string[] = [];
+  const notices: unknown[] = [];
+  const store = {
+    listChatBindings: () => [{ chatId: "chat-1" }],
+    createRuntimeNotice: (notice: unknown) => notices.push(notice)
+  } as unknown as BridgeStateStore;
+  const broadcaster = new RuntimeNoticeBroadcaster({
+    getStore: () => store,
+    activePack: "telegram",
+    safeSendMessage: async (_chatId, text) => {
+      sent.push(text);
+      return false;
+    }
+  });
+
+  await broadcaster.broadcast({
+    kind: "deprecation_notice",
+    summary: "Full-history hydration is deprecated for paginated threads",
+    detail: "use excludeTurns: true"
   } as never);
 
   assert.deepEqual(sent, []);
