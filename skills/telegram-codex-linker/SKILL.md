@@ -11,6 +11,16 @@ This skill exists so the public entrypoint is only "install the skill". After th
 
 The user should not be told to manually `git clone`, `npm install`, `npm run build`, or poke service managers unless local automation is genuinely blocked.
 
+## Maintained fork
+
+This distribution is maintained at `pamekar/telegram-codex-bridge`. For fork updates,
+fresh-machine reproduction, multiple instances, local speech setup, or custom
+headless services, read [fork-maintenance.md](references/fork-maintenance.md)
+before acting. Preserve the installed source metadata and private account state.
+Review upstream changes, group related commits, verify, and publish authorized
+changes to the fork before deployment. Do not replace custom service definitions
+with the stock single-instance installer.
+
 ## Primary Entry
 
 Assume the user already installed this skill with a one-line GitHub command.

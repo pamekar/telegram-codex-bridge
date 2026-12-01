@@ -53,12 +53,12 @@ Node requirement:
 - Node `>=24.0.0`
 
 Voice-input backend rule:
-- set `VOICE_TRANSCRIPTION_PROVIDER=faster-whisper` to transcribe locally using Python and faster-whisper; this mode does not fall back to a cloud service
-- local settings are `VOICE_WHISPER_PYTHON_BIN` (default `python3`), `VOICE_WHISPER_MODEL` (default `small`), and `VOICE_WHISPER_LANGUAGE` (default `en` for English; empty for automatic language detection)
-- install faster-whisper in the selected Python environment; inference uses CPU/int8, with a 180-second timeout. Named instances can share the downloaded model cache. The first use of an uncached model downloads it from Hugging Face
-- set `VOICE_INPUT_ENABLED=1` in each instance's `bridge.env`, and restart that instance; the transcript is shown in chat and submitted to the selected session as voice input
-- with the default `VOICE_TRANSCRIPTION_PROVIDER=auto`, the bridge tries OpenAI audio transcription first if `VOICE_OPENAI_API_KEY` is configured
-- if OpenAI transcription is unavailable or fails, the bridge falls back to app-server realtime audio transcription when the current Codex runtime and local `ffmpeg` support it
+- `VOICE_TRANSCRIPTION_PROVIDER=parakeet` is the default: the shared local helper tries Parakeet, then Whisper, within one 30-minute queue/transcription/fallback budget
+- `VOICE_LOCAL_TRANSCRIBE_BIN` selects the helper wrapper; `VOICE_PARAKEET_MODEL` and `VOICE_WHISPER_MODEL` select local models; `VOICE_WHISPER_LANGUAGE` defaults to `en` (empty enables automatic detection where supported)
+- run `python3.11 scripts/setup-local-voice.py --dry-run` to review the portable setup, then use `--install-service` on macOS/Linux to install a shared worker for the current login; see the [fork maintenance guide](../../skills/telegram-codex-linker/references/fork-maintenance.md) for headless accounts and model prerequisites
+- `VOICE_TRANSCRIPTION_PROVIDER=faster-whisper` uses the selected `VOICE_WHISPER_PYTHON_BIN` environment; it stays local
+- set `VOICE_INPUT_ENABLED=1` in each intended instance's private `bridge.env` and restart after active work ends; voice notes and WhatsApp Opus audio documents show their transcript and submit it to the selected session
+- `VOICE_TRANSCRIPTION_PROVIDER=auto` explicitly selects the older cloud/realtime path: OpenAI audio transcription if configured, then app-server realtime audio transcription when supported with local `ffmpeg`
 
 ## Config Keys
 
@@ -75,6 +75,8 @@ Supported config keys in `bridge.env`:
 - `PROJECT_SCAN_ROOTS`
 - `VOICE_INPUT_ENABLED`
 - `VOICE_TRANSCRIPTION_PROVIDER`
+- `VOICE_LOCAL_TRANSCRIBE_BIN`
+- `VOICE_PARAKEET_MODEL`
 - `VOICE_WHISPER_PYTHON_BIN`
 - `VOICE_WHISPER_MODEL`
 - `VOICE_WHISPER_LANGUAGE`
@@ -220,14 +222,14 @@ Platform note:
 Recommended public entry:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
 ```
 
 Windows PowerShell entry:
 
 ```powershell
 $script = Join-Path $env:TEMP "install-skill-from-github.ps1"
-Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.ps1" -OutFile $script
+Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.ps1" -OutFile $script
 powershell -ExecutionPolicy Bypass -File $script
 ```
 
@@ -240,7 +242,7 @@ Use $telegram-codex-linker to set up my Telegram bridge.
 For Feishu, install the Feishu setup skill instead:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash -s -- --pack feishu
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash -s -- --pack feishu
 ```
 
 Then in Codex:
@@ -263,27 +265,27 @@ Reason:
 Telegram bridge install from GitHub:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- --pack telegram --telegram-token "<BOT_TOKEN>" --project-scan-roots "$HOME/projects:$HOME/work"
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- --pack telegram --telegram-token "<BOT_TOKEN>" --project-scan-roots "$HOME/projects:$HOME/work"
 ```
 
 Feishu bridge install from GitHub:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- --pack feishu --pack-option app-id="<FEISHU_APP_ID>" --pack-option app-secret="<FEISHU_APP_SECRET>" --project-scan-roots "$HOME/projects:$HOME/work"
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- --pack feishu --pack-option app-id="<FEISHU_APP_ID>" --pack-option app-secret="<FEISHU_APP_SECRET>" --project-scan-roots "$HOME/projects:$HOME/work"
 ```
 
 Windows bridge install from GitHub:
 
 ```powershell
 $script = Join-Path $env:TEMP "install-from-github.ps1"
-Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-from-github.ps1" -OutFile $script
+Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-from-github.ps1" -OutFile $script
 powershell -ExecutionPolicy Bypass -File $script -TelegramToken "<BOT_TOKEN>" -ProjectScanRoots "$HOME\projects;$HOME\work"
 ```
 
 Bundled Codex skill install from GitHub:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
 ```
 
 Notes:
@@ -391,7 +393,7 @@ Readiness / preflight behavior:
 - current capability-check results are cached under `~/.local/state/codex-telegram-bridge/cache/`
 - missing `systemctl` or `launchctl` is reported as a warning, not a hard blocker, because `ctb service run` may still be supervised externally
 - non-writable state or config roots are treated as hard failures
-- if voice input is enabled but neither OpenAI transcription nor realtime audio transcription is usable, readiness is treated as `bridge_unhealthy`
+- if voice input is enabled but none of the configured local, OpenAI, or realtime transcription backends is usable, readiness is treated as `bridge_unhealthy`
 
 Structured activity visibility:
 - the Telegram chat keeps one bridge-owned runtime hub per visible hub

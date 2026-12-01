@@ -17,6 +17,10 @@ source_of_truth:
 
 <h1 align="center">Codex Console</h1>
 
+Maintained fork: [pamekar/telegram-codex-bridge](https://github.com/pamekar/telegram-codex-bridge). Upstream: [InDreamer/telegram-codex-bridge](https://github.com/InDreamer/telegram-codex-bridge).
+
+This fork includes English UI copy, isolated bot instances, full paginated `/notes`, shared Parakeet/Whisper transcription, WhatsApp Opus support, and reliable Codex history recovery. See the [fork setup and maintenance guide](skills/telegram-codex-linker/references/fork-maintenance.md) for fresh machines and upstream updates.
+
 <p align="center">
   <strong>Control Codex from chat. No terminal. No laptop. Just your phone.</strong>
 </p>
@@ -55,7 +59,7 @@ flowchart LR
 ### Default: Telegram skill path
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash
 ```
 
 Then tell Codex:
@@ -69,7 +73,7 @@ The skill handles bridge install, token collection, authorization, and verificat
 ### Feishu pack path
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash -s -- --pack feishu
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-skill-from-github.sh | bash -s -- --pack feishu
 ```
 
 Then tell Codex:
@@ -85,7 +89,7 @@ Feishu setup requires a Feishu self-built app, `FEISHU_APP_ID` / `FEISHU_APP_SEC
 Telegram default:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- \
   --pack telegram \
   --telegram-token "<YOUR_BOT_TOKEN>" \
   --project-scan-roots "$HOME/projects:$HOME/work"
@@ -94,7 +98,7 @@ curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/mas
 Feishu:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/InDreamer/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/pamekar/telegram-codex-bridge/master/scripts/install-from-github.sh | bash -s -- \
   --pack feishu \
   --pack-option app-id="<FEISHU_APP_ID>" \
   --pack-option app-secret="<FEISHU_APP_SECRET>" \

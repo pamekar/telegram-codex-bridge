@@ -5,13 +5,13 @@
   "description": "Codex Console: control the Codex installation already running on your server from supported chat platforms.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://github.com/InDreamer/telegram-codex-bridge#readme",
+  "homepage": "https://github.com/pamekar/telegram-codex-bridge#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/InDreamer/telegram-codex-bridge.git"
+    "url": "git+https://github.com/pamekar/telegram-codex-bridge.git"
   },
   "bugs": {
-    "url": "https://github.com/InDreamer/telegram-codex-bridge/issues"
+    "url": "https://github.com/pamekar/telegram-codex-bridge/issues"
   },
   "keywords": [
     "telegram",
