@@ -769,6 +769,18 @@ export async function prepareRelease(paths: BridgePaths, run: CommandRunner = ru
   await cp(join(paths.repoRoot, "package.json"), join(paths.installRoot, "package.json"));
   await replaceOptionalFile(join(paths.repoRoot, "package-lock.json"), join(paths.installRoot, "package-lock.json"));
   await replaceOptionalDirectory(join(paths.repoRoot, "skills"), join(paths.installRoot, "skills"));
+  // Ship helper code with releases while preserving user-owned models and environments.
+  const workerSource = join(paths.repoRoot, "scripts", "local-transcribe.py");
+  if (await pathExists(workerSource)) {
+    await cp(workerSource, join(paths.installRoot, "local-transcribe.py"));
+  }
+  for (const name of ["setup-local-voice.py", "requirements-voice.txt"]) {
+    const source = join(paths.repoRoot, "scripts", name);
+    if (await pathExists(source)) {
+      await mkdir(join(paths.installRoot, "scripts"), { recursive: true });
+      await cp(source, join(paths.installRoot, "scripts", name));
+    }
+  }
 
   const installResult = await run("npm", ["install", "--omit=dev"], {
     cwd: paths.installRoot

@@ -317,6 +317,36 @@ test("prepareRelease builds before copying dist into the install root", async ()
   }
 });
 
+test("prepareRelease ships voice helpers without replacing private models or environments", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ctb-voice-release-test-"));
+  const paths = createTestPaths(root);
+  try {
+    await createReleaseFixture(paths);
+    await mkdir(join(paths.repoRoot, "scripts"), { recursive: true });
+    for (const name of ["local-transcribe.py", "setup-local-voice.py", "requirements-voice.txt"]) {
+      await writeFile(join(paths.repoRoot, "scripts", name), `new ${name}\n`);
+    }
+    await mkdir(join(paths.installRoot, "models"), { recursive: true });
+    await mkdir(join(paths.installRoot, "voice-transcription-venv"), { recursive: true });
+    await writeFile(join(paths.installRoot, "models", "private-model"), "preserve model");
+    await writeFile(join(paths.installRoot, "voice-transcription-venv", "pyvenv.cfg"), "preserve environment");
+    await writeFile(join(paths.installRoot, "local-transcribe.py"), "old worker");
+    await prepareRelease(paths, async () => {
+      await mkdir(join(paths.repoRoot, "dist"), { recursive: true });
+      await writeFile(join(paths.repoRoot, "dist", "cli.js"), "// built\n");
+      return { exitCode: 0, stdout: "", stderr: "" };
+    });
+    assert.equal(await readFile(join(paths.installRoot, "local-transcribe.py"), "utf8"), "new local-transcribe.py\n");
+    for (const name of ["setup-local-voice.py", "requirements-voice.txt"]) {
+      assert.equal(await readFile(join(paths.installRoot, "scripts", name), "utf8"), `new ${name}\n`);
+    }
+    assert.equal(await readFile(join(paths.installRoot, "models", "private-model"), "utf8"), "preserve model");
+    assert.equal(await readFile(join(paths.installRoot, "voice-transcription-venv", "pyvenv.cfg"), "utf8"), "preserve environment");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("prepareRelease aborts if the build command fails", async () => {
   const root = await mkdtemp(join(tmpdir(), "ctb-install-test-"));
   const paths = createTestPaths(root);
