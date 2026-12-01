@@ -815,13 +815,13 @@ function resolveModelDisplayState(
 }
 
 function formatModelReasoning(model: string | null, effort: ReasoningEffort | null): string {
-  const modelLabel = model ?? "DefaultModel";
+  const modelLabel = model ?? "Default model";
   const effortLabel = effort ? formatReasoningEffortLabel(effort) : "Default";
   return `${modelLabel} + ${effortLabel}`;
 }
 
 function formatModelReasoningForCard(model: string | null, effort: ReasoningEffort | null, language: UiLanguage): string {
-  const modelLabel = model ?? (language === "en" ? "Default model" : "DefaultModel");
+  const modelLabel = model ?? (language === "en" ? "Default model" : "Default model");
   const effortLabel = effort
     ? formatReasoningEffortLabelForCard(effort, language)
     : language === "en" ? "default" : "Default";

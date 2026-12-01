@@ -374,26 +374,26 @@ export class TurnCoordinator {
   async handleInterrupt(chatId: string): Promise<void> {
     const store = this.deps.getStore();
     if (!store) {
-      await this.deps.safeSendMessage(chatId, "CurrentNo running operation.");
+      await this.deps.safeSendMessage(chatId, "No operation is currently running.");
       return;
     }
 
     const activeSession = store.getActiveSession(chatId);
     if (!activeSession || activeSession.status !== "running") {
-      await this.deps.safeSendMessage(chatId, "CurrentNo running operation.");
+      await this.deps.safeSendMessage(chatId, "No operation is currently running.");
       return;
     }
 
     const activeTurn = this.getActiveTurnBySessionId(activeSession.sessionId);
     if (!activeTurn) {
-      await this.deps.safeSendMessage(chatId, "CurrentNo running operation.");
+      await this.deps.safeSendMessage(chatId, "No operation is currently running.");
       return;
     }
 
     try {
       await this.deps.ensureAppServerAvailable();
       await this.deps.getAppServer()?.interruptTurn(activeTurn.threadId, activeTurn.turnId);
-      await this.deps.safeSendMessage(chatId, "Interrupt requested for the current operation.");
+      await this.deps.safeSendMessage(chatId, "Requested cancellation of the current operation.");
     } catch {
       await this.deps.safeSendMessage(chatId, "Unable to stop the currently running operation.");
     }

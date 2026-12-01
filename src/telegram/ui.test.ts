@@ -1971,3 +1971,56 @@ test("buildCollapsibleFinalAnswerView prefixes every rendered page with session 
     assert.match(page, /^<b>Session Alpha \/ Project One<\/b>/u);
   }
 });
+
+test("English preference applies to session, status, model, and path screens", async () => {
+  const ui = await import("./ui-messages.js");
+  const session = createSession({ status: "failed", failureReason: "bridge_restart" });
+  const screens = [
+    ui.buildStatusText(createReadinessSnapshot(), session, null, null),
+    ui.buildWhereText(session, undefined),
+    ui.buildSessionsText({ sessions: [session], activeSessionId: session.sessionId }),
+    ui.buildManualPathPrompt(),
+    ui.buildManualPathConfirmMessage(createProjectCandidate()),
+    ui.buildProjectBrowseRootPickerMessage({ roots: [] }),
+    ui.buildModelPickerMessage({ session, models: [], page: 0 }),
+    ui.buildReasoningEffortPickerMessage({ session, model: { id: "test", displayName: "Test", isDefault: true, defaultReasoningEffort: "high", supportedReasoningEfforts: [{ reasoningEffort: "high", description: "High" }] }, modelIndex: 0 }),
+    ui.buildResumeThreadListMessage([], { page: 2, hasNext: true }),
+    ui.buildSessionCreatedText("Example", "/tmp/example"),
+    ui.buildArchiveSuccessText(session, null),
+    ui.buildRenameTargetPicker({ sessionId: session.sessionId, projectName: session.projectName, hasProjectAlias: true })
+  ];
+  for (const screen of screens) {
+    assert.doesNotMatch(JSON.stringify(screen), /\p{Script=Han}/u);
+  }
+  assert.match(ui.buildWhereText(session, undefined), /Failed\s*[（(]Bridge restarted[）)]/);
+  assert.match(ui.buildModelPickerMessage({ session, models: [], page: 0 }).text, /Default model \+ Default/);
+  assert.doesNotMatch(ui.buildManualPathPrompt().text, /\p{Script=Han}/u);
+});
+
+test("English UI preserves user-supplied Chinese names", async () => {
+  const ui = await import("./ui-messages.js");
+  const text = ui.buildSessionCreatedText("我的项目", "/tmp/我的项目");
+  assert.match(text, /Session created/i);
+  assert.match(text, /我的项目/);
+  assert.doesNotMatch(text, /已新建会话|会话名|路径：/);
+});
+
+test("English inspect renders interrupted history, command details, timeline, and paging controls", () => {
+  const html = buildInspectText({ ...createInspectSnapshot(),
+    turnStatus: "interrupted", activeItemType: null, activeItemLabel: null,
+    recentTransitions: [{ at: new Date().toISOString(), kind: "turn", turnStatus: "interrupted", activeItemType: null, summary: "turn completed (interrupted)" }]
+  }, {
+    sessionName: "Voice setup", projectName: "Projects",
+    note: "The following content comes from the most recent task history.",
+    commands: [{ commandText: "python3 --version", state: "failed", cwd: "/tmp/project", latestSummary: "Python 3.13.7", exitCode: 1, durationMs: 116 }]
+  });
+  assert.match(html, /Current Task Inspect/);
+  assert.match(html, /Stopped, no steps in progress/);
+  assert.match(html, /most recent task history/);
+  assert.match(html, /Exit Code:/);
+  assert.match(html, /Python 3.13.7/);
+  const rendered = buildInspectViewMessage({ sessionId: "session-1", html, page: 0, collapsed: false });
+  assert.doesNotMatch(JSON.stringify(rendered), /\p{Script=Han}/u);
+  const collapsed = buildInspectViewMessage({ sessionId: "session-1", html, page: 0, collapsed: true });
+  assert.doesNotMatch(JSON.stringify(collapsed), /\p{Script=Han}/u);
+});

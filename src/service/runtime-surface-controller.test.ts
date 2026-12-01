@@ -1176,8 +1176,8 @@ test("RuntimeSurfaceController commits hub focus changes when Telegram reports t
     assert.equal(committedHubState?.messageId, sentHtml[0]?.messageId ?? 0);
     assert.equal(committedHubState?.visibleState.focusedSessionId, sessionTwo.sessionId);
     assert.equal((committedHubState?.visibleState.callbackVersion ?? 0) > 0, true);
-    assert.match(sentHtml[1]?.html ?? "", /最近输出/u);
-    assert.match(sentHtml[1]?.html ?? "", /该会话还没有最近输出/u);
+    assert.match(sentHtml[1]?.html ?? "", /Recent output/u);
+    assert.match(sentHtml[1]?.html ?? "", /This session has no recent output yet/u);
   } finally {
     await cleanup();
   }
@@ -1289,7 +1289,7 @@ test("RuntimeSurfaceController hub selection sends and replaces a recent-output 
 
     assert.equal(callbackAnswers.at(-1), "已切换到会话：Session Beta");
     assert.equal(sentHtml.length, 2);
-    assert.match(sentHtml[1]?.html ?? "", /最近输出/u);
+    assert.match(sentHtml[1]?.html ?? "", /Recent output/u);
     assert.match(sentHtml[1]?.html ?? "", /Session Beta/u);
     assert.deepEqual(
       parseCallbackData(

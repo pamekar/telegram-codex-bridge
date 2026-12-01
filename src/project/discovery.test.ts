@@ -130,3 +130,18 @@ test("buildProjectPicker keeps the /new picker to pinned and recent groups only"
     await cleanup();
   }
 });
+
+test("project picker uses persisted English preference for headings and empty state", async () => {
+  const { root, store, cleanup } = await createDiscoveryContext();
+  try {
+    store.setUiLanguage("en");
+    const picker = await buildProjectPicker(root, [], store);
+    assert.equal(picker.title, "Select a project for a new session");
+    assert.equal(picker.emptyText, "No recent projects. Browse directories or enter a path manually.");
+    assert.doesNotMatch(JSON.stringify(picker.groups.map(group => group.title)), /\p{Script=Han}/u);
+    const { buildProjectPickerMessage } = await import("../telegram/ui-messages.js");
+    assert.doesNotMatch(JSON.stringify(buildProjectPickerMessage(picker)), /\p{Script=Han}/u);
+  } finally {
+    await cleanup();
+  }
+});

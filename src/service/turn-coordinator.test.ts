@@ -1789,7 +1789,7 @@ test("TurnCoordinator completes plan-mode turns by sending a plan result with im
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /<b>Session Plan \/ Project One<\/b>/u);
     assert.match(sentHtmlMessages[0]?.html ?? "", /<b>Plan<\/b>/u);
-    assert.equal(sentHtmlMessages[0]?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "实施这个计划");
+    assert.equal(sentHtmlMessages[0]?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Implement Plan");
     const views = store.listFinalAnswerViews("chat-1");
     assert.equal(views.length, 1);
     assert.equal(views[0]?.deliveryMessageId, 1);
@@ -1839,7 +1839,7 @@ test("TurnCoordinator sends plan results as native rich Markdown with implementa
 
     assert.equal(sentHtmlMessages.length, 0);
     assert.equal(sentRichMessages[0]?.markdown, planMarkdown);
-    assert.equal(sentRichMessages[0]?.replyMarkup?.inline_keyboard[0]?.[0]?.text, "实施这个计划");
+    assert.equal(sentRichMessages[0]?.replyMarkup?.inline_keyboard[0]?.[0]?.text, "Implement Plan");
     assert.equal(store.listFinalAnswerViews("chat-1")[0]?.deliveryMessageId, 92);
   } finally {
     await cleanup();
