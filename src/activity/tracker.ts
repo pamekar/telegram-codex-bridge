@@ -116,6 +116,7 @@ export class ActivityTracker {
   private tokenUsage: TokenUsageSnapshot | null = null;
   private latestDiffSummary: string | null = null;
   private terminalInteractionSummary: string | null = null;
+  private retrying = false;
 
   constructor(
     private readonly options: ActivityTrackerOptions
@@ -151,6 +152,21 @@ export class ActivityTracker {
     if (!this.isRootNotification(notification)) {
       this.applySubagentNotification(notification, receivedAt);
       return;
+    }
+
+    if (this.retrying && (
+      notification.kind === "item_started"
+      || notification.kind === "item_completed"
+      || notification.kind === "agent_message_delta"
+      || notification.kind === "command_output"
+      || notification.kind === "file_change_output"
+      || notification.kind === "progress"
+      || notification.kind === "turn_started"
+      || notification.kind === "turn_completed"
+      || notification.kind === "turn_aborted"
+    )) {
+      this.retrying = false;
+      this.state.latestProgress = null;
     }
 
     switch (notification.kind) {
@@ -531,6 +547,16 @@ export class ActivityTracker {
 
       case "error": {
         const errorSummary = cleanSummary(notification.message ?? "unknown error");
+        if (notification.willRetry) {
+          this.retrying = true;
+          this.state.latestProgress = errorSummary;
+          this.markActivity(receivedAt);
+          this.pushTransition(receivedAt, "progress", errorSummary);
+          this.pushStatusUpdate(errorSummary);
+          this.pushStreamBlock({ kind: "status", text: errorSummary });
+          return;
+        }
+        this.retrying = false;
         this.state.turnStatus = "failed";
         this.state.activeItemType = null;
         this.state.activeItemId = null;
@@ -863,7 +889,7 @@ export class ActivityTracker {
         return;
 
       case "error":
-        subagent.status = "errored";
+        subagent.status = notification.willRetry ? "running" : "errored";
         subagent.latestOperationalProgress = cleanSummary(notification.message ?? "unknown error");
         subagent.lastActivityAt = receivedAt;
         return;

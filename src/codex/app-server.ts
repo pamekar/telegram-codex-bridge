@@ -611,13 +611,34 @@ export class CodexAppServerClient {
       let itemCursor: string | null | undefined;
       const itemCursors = new Set<string>();
       do {
-        const page = await this.request<{
+        let page: {
           data: Array<{ turnId: string; item: HistoryTurn["items"][number] | null }>;
           nextCursor: string | null;
-        }>("thread/items/list", {
+        };
+        try {
+          page = await this.request("thread/items/list", {
           threadId, turnId: turn.id, limit: 50, sortDirection: "asc",
           ...(itemCursor ? { cursor: itemCursor } : {})
-        }, requestOptions);
+          }, requestOptions);
+        } catch (error) {
+          if (!String(error).includes("thread/items/list is not supported yet")) throw error;
+          // Older Codex advertises item pagination before implementing it.
+          // Preserve metadata-only resume and selected-turn recovery on newer versions.
+          const legacy: HistoryTurn[] = [];
+          const seen = new Set<string>();
+          let cursor: string | null = null;
+          do {
+            const full: { data: HistoryTurn[]; nextCursor: string | null } = await this.request("thread/turns/list", {
+              threadId, limit: 50, sortDirection: "asc", itemsView: "full", ...(cursor ? { cursor } : {})
+            }, requestOptions);
+            if (!Array.isArray(full.data)) throw new Error("Invalid turn history page");
+            legacy.push(...full.data);
+            cursor = full.nextCursor;
+            if (cursor && seen.has(cursor)) throw new Error("Repeated turn history cursor");
+            if (cursor) seen.add(cursor);
+          } while (cursor);
+          return legacy;
+        }
         if (!Array.isArray(page.data)) throw new Error("Invalid item history page");
         for (const entry of page.data) {
           if (entry.turnId === turn.id && entry.item) turn.items.push(entry.item);

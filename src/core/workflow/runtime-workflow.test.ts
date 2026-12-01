@@ -128,4 +128,5 @@ test("runtime summary helpers stay Core-owned and preserve runtime semantics", (
   assert.equal(selectStatusProgressText(blocked, blocked.completedCommentary.at(-1) ?? null), "发现可复用的适配层");
   assert.equal(formatVisibleRuntimeState(reconnecting), "Reconnecting");
   assert.equal(selectStatusProgressText(reconnecting, null), "Reconnecting to app-server");
+  assert.equal(formatVisibleRuntimeState({ ...reconnecting, turnStatus: "failed" }), "Failed");
 });

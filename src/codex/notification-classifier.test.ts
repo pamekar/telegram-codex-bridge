@@ -3,6 +3,23 @@ import assert from "node:assert/strict";
 
 import { classifyNotification } from "./notification-classifier.js";
 
+test("preserves the explicit retry flag on app-server errors", () => {
+  for (const willRetry of [true, false, undefined, "true"]) {
+    const notification = classifyNotification("error", {
+      threadId: "thread-1",
+      turnId: "turn-1",
+      error: { message: "Reconnecting... waiting for network" },
+      willRetry
+    });
+    assert.equal(notification.kind, "error");
+    if (notification.kind !== "error") {
+      throw new Error("expected error notification");
+    }
+    assert.equal(notification.willRetry, willRetry === true);
+    assert.equal(notification.message, "Reconnecting... waiting for network");
+  }
+});
+
 test("classifies thread started notifications with subagent identity", () => {
   const notification = classifyNotification("thread/started", {
     thread: {

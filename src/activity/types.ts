@@ -370,6 +370,7 @@ export interface ErrorNotification extends ClassifiedNotificationBase {
   kind: "error";
   code: string | null;
   message: string | null;
+  willRetry: boolean;
 }
 
 export interface OtherNotification extends ClassifiedNotificationBase {

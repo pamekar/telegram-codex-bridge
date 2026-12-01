@@ -265,7 +265,8 @@ export function classifyNotification(method: string, params: unknown): Classifie
         kind: "error",
         ...context,
         code: getString(params, "code") ?? getNumberString(params, "code") ?? getString(getObject(params)?.error, "code"),
-        message: getString(params, "message") ?? getString(getObject(params)?.error, "message") ?? null
+        message: getString(params, "message") ?? getString(getObject(params)?.error, "message") ?? null,
+        willRetry: getObject(params)?.willRetry === true
       } satisfies ErrorNotification;
 
     default:

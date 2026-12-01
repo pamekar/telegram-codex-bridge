@@ -2550,7 +2550,7 @@ export class RuntimeSurfaceController {
       this.scheduleTurnHubAutoRefresh(activeTurn, "recovery");
     }
 
-    if (classified?.kind === "error") {
+    if (classified?.kind === "error" && !classified.willRetry) {
       activeTurn.statusCard.needsReanchorOnActive = true;
       const errorCard = createErrorCardMessageState(`error-${activeTurn.nextErrorCardId++}`);
       errorCard.title = "Runtime error";

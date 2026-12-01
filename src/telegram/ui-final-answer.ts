@@ -23,6 +23,7 @@ type FinalAnswerBlock =
   | { kind: "paragraph"; text: string }
   | { kind: "list"; items: string[]; ordered: boolean; startIndex: number }
   | { kind: "quote"; text: string }
+  | { kind: "table"; rows: string[][] }
   | { kind: "code"; text: string; language: string | null };
 
 const FINAL_ANSWER_CONTINUATION_PREFIX_BUDGET = 12;
@@ -526,6 +527,22 @@ function parseFinalAnswerBlocks(markdown: string): FinalAnswerBlock[] {
       continue;
     }
 
+    if (/^\|(.+\|)+\s*$/u.test(trimmedLine) && index + 1 < lines.length && /^\|[\s:]*-+/.test((lines[index + 1] ?? "").trim())) {
+      const tableRows: string[][] = [];
+      const headerCells = trimmedLine.split("|").slice(1, -1).map((c) => c.trim());
+      tableRows.push(headerCells);
+      index += 1;
+      index += 1;
+      while (index < lines.length) {
+        const rowLine = (lines[index] ?? "").trim();
+        if (!/^\|(.+\|)+\s*$/u.test(rowLine)) break;
+        tableRows.push(rowLine.split("|").slice(1, -1).map((c) => c.trim()));
+        index += 1;
+      }
+      blocks.push({ kind: "table", rows: tableRows });
+      continue;
+    }
+
     if (/^[-*+]\s+/u.test(trimmedLine) || /^\d+\.\s+/u.test(trimmedLine)) {
       const ordered = /^\d+\.\s+/u.test(trimmedLine);
       const orderedStartMatch = ordered ? trimmedLine.match(/^(\d+)\.\s+/u) : null;
@@ -605,6 +622,8 @@ function splitFinalAnswerBlock(block: FinalAnswerBlock, maxChars: number): Final
       return splitTextBlock(block, maxChars, "paragraph");
     case "heading":
       return splitTextBlock({ kind: "paragraph", text: block.text }, maxChars, "paragraph");
+    case "table":
+      return splitTableBlock(block, maxChars);
     default:
       return [block];
   }
@@ -639,6 +658,32 @@ function splitCodeBlock(block: Extract<FinalAnswerBlock, { kind: "code" }>, maxC
     chunks.push({ ...block, text: currentLines.join("\n") });
   }
 
+  return chunks;
+}
+
+function splitTableBlock(block: Extract<FinalAnswerBlock, { kind: "table" }>, maxChars: number): FinalAnswerBlock[] {
+  const headerRow = block.rows[0] ?? [];
+  const dataRows = block.rows.slice(1);
+  const chunks: FinalAnswerBlock[] = [];
+  let currentRows: string[][] = [];
+  for (const row of dataRows) {
+    const nextRows = [...currentRows, row];
+    const candidate: FinalAnswerBlock = { kind: "table", rows: [headerRow, ...nextRows] };
+    if (renderFinalAnswerBlock(candidate).length <= maxChars) {
+      currentRows = nextRows;
+      continue;
+    }
+    if (currentRows.length > 0) {
+      chunks.push({ kind: "table", rows: [headerRow, ...currentRows] });
+      currentRows = [row];
+      continue;
+    }
+    chunks.push({ kind: "table", rows: [headerRow, row] });
+    currentRows = [];
+  }
+  if (currentRows.length > 0) {
+    chunks.push({ kind: "table", rows: [headerRow, ...currentRows] });
+  }
   return chunks;
 }
 
@@ -811,6 +856,16 @@ function renderFinalAnswerBlock(block: FinalAnswerBlock): string {
     case "code": {
       const language = block.language ? ` class="language-${escapeHtmlAttribute(block.language)}"` : "";
       return `<pre><code${language}>${escapeHtml(block.text)}</code></pre>`;
+    }
+    case "table": {
+      const rows = block.rows;
+      if (rows.length === 0) return "";
+      const headers = rows[0];
+      if (!headers || headers.length === 0) return "";
+      const separator = headers.map(() => "---");
+      return [headers, separator, ...rows.slice(1)]
+        .map((row) => escapeHtml(`| ${row.join(" | ")} |`))
+        .join("\n");
     }
     default:
       return escapeHtml((block as { text?: string }).text ?? "");

@@ -36,3 +36,16 @@ test('repeated history cursors fail without stopping the runtime',async()=>{
  });
  await assert.rejects(c.resumeThread('t'),/Repeated turn history cursor/);
 });
+
+test('legacy Codex falls back to full turn pages without stopping runtime', async () => {
+ const calls: string[]=[];
+ const c=client(async(method,params,options)=>{
+  calls.push(method);
+  if(method==='thread/resume') return {thread:{id:'t',turns:[]}};
+  assert.equal(options.terminateOnTimeout,false);
+  if(method==='thread/items/list') throw new Error('thread/items/list is not supported yet');
+  return {data:params.itemsView==='full'?[{id:'target',items:[{type:'agentMessage',phase:'final_answer',text:'Legacy final'}]}]:[{id:'target'}],nextCursor:null};
+ });
+ assert.equal((await c.resumeThread('t')).thread.turns[0]?.items[0]?.text,'Legacy final');
+ assert.ok(calls.includes('thread/items/list'));
+});

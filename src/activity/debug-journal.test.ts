@@ -9,7 +9,7 @@ import { getBridgePaths, getDebugRuntimeDir } from "../paths.js";
 
 test("bridge paths expose a canonical debug runtime directory", () => {
   const homeDir = process.platform === "win32" ? "C:\\Users\\bridge" : "/tmp/home";
-  const paths = getBridgePaths("file:///tmp/repo/src/cli.ts", homeDir);
+  const paths = getBridgePaths("file:///tmp/repo/src/cli.ts", homeDir, process.platform, {});
   const debugDir = getDebugRuntimeDir(paths.runtimeDir);
 
   if (process.platform === "win32") {

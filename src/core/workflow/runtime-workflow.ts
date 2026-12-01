@@ -11,10 +11,6 @@ import type {
 } from "../interaction-model/runtime.js";
 
 export function formatVisibleRuntimeState(status: InspectSnapshot): string {
-  if (status.latestProgress && /^Reconnecting/i.test(status.latestProgress)) {
-    return "Reconnecting";
-  }
-
   switch (status.turnStatus) {
     case "completed":
       return "Completed";
@@ -24,6 +20,10 @@ export function formatVisibleRuntimeState(status: InspectSnapshot): string {
       return "Interrupted";
     default:
       break;
+  }
+
+  if (status.latestProgress && /^Reconnecting/i.test(status.latestProgress)) {
+    return "Reconnecting";
   }
 
   if (status.threadBlockedReason || status.turnStatus === "blocked") {

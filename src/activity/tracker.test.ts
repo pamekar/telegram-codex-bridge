@@ -27,6 +27,54 @@ test("notes retain every completed commentary beyond five while operational summ
   assert.equal(tracker.getInspectSnapshot().completedCommentary.length, 120);
 });
 
+test("network retries preserve running work and clear reconnect progress when output resumes", () => {
+  const tracker = new ActivityTracker({ threadId: "thread-1", turnId: "turn-1" });
+  const context = { threadId: "thread-1", turnId: "turn-1" };
+  tracker.apply(classifyNotification("turn/started", context));
+  tracker.apply(classifyNotification("item/started", {
+    ...context,
+    item: { id: "cmd-1", type: "commandExecution", title: "pnpm test" }
+  }));
+  for (const message of ["Reconnecting... 1/5", "Reconnecting... waiting for network"]) {
+    tracker.apply(classifyNotification("error", { ...context, error: { message }, willRetry: true }));
+  }
+
+  const retrying = tracker.getStatus();
+  assert.equal(retrying.turnStatus, "running");
+  assert.equal(retrying.errorState, null);
+  assert.equal(retrying.activeItemId, "cmd-1");
+  assert.equal(retrying.activeItemType, "commandExecution");
+  assert.equal(retrying.latestProgress, "Reconnecting... waiting for network");
+  assert.notEqual(retrying.lastHighValueEventType, "blocked");
+
+  tracker.apply(classifyNotification("item/agentMessage/delta", { ...context, itemId: "msg-1", delta: "Back online" }));
+  assert.equal(tracker.getStatus().latestProgress, null);
+  assert.equal(tracker.getStatus().turnStatus, "running");
+
+  tracker.apply(classifyNotification("error", {
+    ...context, error: { message: "Connection failed" }, willRetry: false
+  }));
+  assert.equal(tracker.getStatus().turnStatus, "failed");
+  assert.equal(tracker.getStatus().errorState, "unknown");
+});
+
+test("subagent network retries keep the agent visible as running", () => {
+  const tracker = new ActivityTracker({ threadId: "thread-main", turnId: "turn-main" });
+  tracker.apply(classifyNotification("item/started", {
+    threadId: "thread-main", turnId: "turn-main",
+    item: { id: "collab-1", type: "collabAgentToolCall", tool: "spawnAgent", receiverThreadIds: ["thread-sub"] }
+  }));
+  tracker.apply(classifyNotification("turn/started", { threadId: "thread-sub", turnId: "turn-sub" }));
+  tracker.apply(classifyNotification("error", {
+    threadId: "thread-sub", turnId: "turn-sub",
+    error: { message: "Reconnecting... waiting for network" }, willRetry: true
+  }));
+  const agent = tracker.getInspectSnapshot().agentSnapshot[0];
+  assert.equal(agent?.threadId, "thread-sub");
+  assert.equal(agent?.status, "running");
+  assert.equal(agent?.progress, "Reconnecting... waiting for network");
+});
+
 test("reduces a turn from start through progress to completion", () => {
   const tracker = new ActivityTracker({
     threadId: "thread-1",

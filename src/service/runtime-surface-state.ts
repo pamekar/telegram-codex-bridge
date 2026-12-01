@@ -204,7 +204,9 @@ export function applyRuntimeCommandDelta(
     }
   }
 
-  if (classified.kind === "turn_aborted" || classified.kind === "error" || classified.kind === "turn_completed") {
+  if (classified.kind === "turn_aborted"
+    || (classified.kind === "error" && !classified.willRetry)
+    || classified.kind === "turn_completed") {
     const finalCommandStatus = classified.kind === "turn_aborted"
       ? "interrupted"
       : classified.kind === "error"
