@@ -61,7 +61,7 @@ test("createDeferredTerminalNoticeView creates semantic notice copy without Tele
 
   assert.deepEqual(finalAnswerNotice, {
     kind: "final_answer",
-    html: "<i>最终答复暂未送达。点击“展开全文”重新渲染。</i>",
+    html: "<i>Final answer not yet delivered. Click “Expand” to re-render.</i>",
     controls: {
       answerId: "answer-1",
       totalPages: 2,
@@ -72,7 +72,7 @@ test("createDeferredTerminalNoticeView creates semantic notice copy without Tele
   });
   assert.deepEqual(planNotice, {
     kind: "plan_result",
-    html: "<i>方案结果暂未送达。点击“展开方案”重新渲染。</i>",
+    html: "<i>Plan result not yet delivered. Click “Expand Plan” to re-render.</i>",
     controls: {
       answerId: "answer-1",
       totalPages: 1,

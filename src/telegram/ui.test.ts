@@ -205,14 +205,14 @@ test("buildStatusText renders bold field labels and escapes values for Telegram 
   assert.equal(
     text,
     [
-      "<b>服务状态</b>",
-      "<b>桥接状态：</b> ready",
-      "<b>平台连通：</b> 异常",
-      "<b>配置完成：</b> 是",
-      "<b>Codex 可用：</b> 正常",
-      "<b>当前会话：</b> Project &amp; One / Session &lt;Alpha&gt; / 空闲 / 配置 gpt-5 + 高 / 生效 gpt-5 + 高 / 上次已完成",
-      "<b>最近检查：</b> 2026-03-10T10:00:00.000Z",
-      "<b>问题：</b> token &lt;expired&gt;"
+      "<b>Service Status</b>",
+      "<b>Bridge: </b> ready",
+      "<b>Platform: </b> Error",
+      "<b>Configured: </b> Yes",
+      "<b>Codex: </b> OK",
+      "<b>Session: </b> Project &amp; One / Session &lt;Alpha&gt; / Idle / Configured gpt-5 + High / Effective gpt-5 + High / Last Done",
+      "<b>Last Check: </b> 2026-03-10T10:00:00.000Z",
+      "<b>Issues: </b> token &lt;expired&gt;"
     ].join("\n")
   );
 });
@@ -232,10 +232,10 @@ test("buildStatusText appends runtime status section when provided", () => {
     runtimeStatusText
   );
 
-  assert.match(text, /^<b>服务状态<\/b>/u);
-  assert.match(text, /<b>运行状态<\/b>/u);
-  assert.match(text, /<b>进度<\/b> · 正在整理运行摘要。/u);
-  assert.doesNotMatch(text, /使用 \/inspect 查看完整详情/u);
+  assert.match(text, /^<b>Service Status<\/b>/u);
+  assert.match(text, /<b>Service Status<\/b>/u);
+  assert.match(text, /<b>Progress<\/b> · 正在整理运行摘要。/u);
+  assert.doesNotMatch(text, /Use \/inspect for full details/u);
 });
 
 test("buildSessionsText renders active markers and state summaries for visible sessions", async () => {
@@ -263,9 +263,9 @@ test("buildSessionsText renders active markers and state summaries for visible s
       activeSessionId: "session-1"
     });
 
-    assert.match(text, /^最近会话/um);
-    assert.match(text, /1\. \[当前\] Session Alpha \| Project One \| 空闲 \| 上次已完成 \| 10分钟前/u);
-    assert.match(text, /2\. Session Beta \| Project Two \| 失败（桥接服务重启） \| 5分钟前/u);
+    assert.match(text, /^Recent Sessions/mu);
+    assert.match(text, /1\. \[Current\] Session Alpha \| Project One \| Idle \| Last Done \| 10m ago/u);
+    assert.match(text, /2\. Session Beta \| Project Two \| Failed（Bridge restarted） \| 5m ago/u);
   });
 });
 
@@ -285,8 +285,8 @@ test("buildSessionsText renders archived view with a dedicated title", async () 
       archived: true
     });
 
-    assert.match(text, /^已归档会话/um);
-    assert.match(text, /1\. Session Alpha \| Project One \| 空闲 \| 上次已完成 \| 10分钟前/u);
+    assert.match(text, /^Archived Sessions/mu);
+    assert.match(text, /1\. Session Alpha \| Project One \| Idle \| Last Done \| 10m ago/u);
     assert.doesNotMatch(text, /\[当前\]/u);
   });
 });
@@ -305,9 +305,9 @@ test("buildResumeThreadListText renders page metadata and seconds timestamps", a
       { page: 2, pageSize: 10, hasNext: true, includeAll: false }
     );
 
-    assert.match(text, /^可恢复的 Codex 会话（第 2 页）/u);
-    assert.match(text, /11\. Resume &lt;One&gt; \| project-one \| first preview \| 5分钟前/u);
-    assert.match(text, /下一页：\/resume page 3/u);
+    assert.match(text, /^Resumable Codex sessions \(page 2\)/u);
+    assert.match(text, /11\. Resume &lt;One&gt; \| project-one \| first preview \| 5m ago/u);
+    assert.match(text, /Next: \/resume page 3/u);
     assert.doesNotMatch(text, /20548 天前/u);
   });
 });
@@ -335,7 +335,7 @@ test("buildResumeThreadListMessage renders numbered selection and pagination but
     assert.match(message.text, /1\. Resume &lt;One&gt;/u);
     assert.match(message.text, /2\. Resume Two/u);
     assert.deepEqual(message.replyMarkup.inline_keyboard[0]?.map((button) => button.text), ["1", "2"]);
-    assert.deepEqual(message.replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["下一页"]);
+    assert.deepEqual(message.replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["Next"]);
     assert.equal(parseCallbackData(message.replyMarkup.inline_keyboard[0]?.[0]?.callback_data ?? "")?.kind, "resume_pick");
     assert.equal(parseCallbackData(message.replyMarkup.inline_keyboard[1]?.[0]?.callback_data ?? "")?.kind, "resume_page");
   });
@@ -360,18 +360,18 @@ test("buildWhereText includes stable bridge and Codex identifiers when available
   assert.equal(
     text,
     [
-      "<b>当前会话</b>",
-      "<b>会话名：</b> Session &lt;Alpha&gt;",
-      "<b>项目：</b> Project &amp; One",
-      "<b>路径：</b> /tmp/project&lt;one&gt;",
-      "<b>状态：</b> 空闲",
-      "<b>模型配置：</b> gpt-5 + 极省",
-      "<b>模型生效：</b> gpt-5 + 极省",
+      "<b>Current Session</b>",
+      "<b>Session: </b> Session &lt;Alpha&gt;",
+      "<b>Project: </b> Project &amp; One",
+      "<b>Path: </b> /tmp/project&lt;one&gt;",
+      "<b>Status: </b> Idle",
+      "<b>Model Config: </b> gpt-5 + Minimal",
+      "<b>Model Effective: </b> gpt-5 + Minimal",
       "<b>plan mode:</b> off",
-      "<b>Bridge 会话 ID：</b> session-where",
-      "<b>Codex 线程 ID：</b> thread-where",
-      "<b>最近 Turn ID：</b> turn-where",
-      "<b>上次结果：</b> 上次已完成"
+      "<b>Bridge Sessions ID：</b> session-where",
+      "<b>Codex Thread ID: </b> thread-where",
+      "<b>Last Turn ID: </b> turn-where",
+      "<b>Last Result: </b> Last Done"
     ].join("\n")
   );
 });
@@ -395,17 +395,17 @@ test("buildWhereText explains when the Codex thread has not been created yet", (
   assert.equal(
     text,
     [
-      "<b>当前会话</b>",
-      "<b>会话名：</b> Session Alpha",
-      "<b>项目：</b> Project One",
-      "<b>路径：</b> /tmp/project-one",
-      "<b>状态：</b> 空闲",
-      "<b>模型配置：</b> 默认模型 + 默认",
-      "<b>模型生效：</b> 默认模型 + 默认",
+      "<b>Current Session</b>",
+      "<b>Session: </b> Session Alpha",
+      "<b>Project: </b> Project One",
+      "<b>Path: </b> /tmp/project-one",
+      "<b>Status: </b> Idle",
+      "<b>Model Config: </b> Default model + Default",
+      "<b>Model Effective: </b> Default model + Default",
       "<b>plan mode:</b> off",
-      "<b>Bridge 会话 ID：</b> session-pending-thread",
-      "<b>Codex 线程 ID：</b> 尚未创建（首次发送任务后生成）",
-      "<b>最近 Turn ID：</b> 暂无"
+      "<b>Bridge Sessions ID：</b> session-pending-thread",
+      "<b>Codex Thread ID: </b> Not yet created (Generated after first task）",
+      "<b>Last Turn ID: </b> None"
     ].join("\n")
   );
 });
@@ -424,7 +424,7 @@ test("buildCurrentSessionCardText renders a compact Chinese current-session card
     text,
     [
       "Alias &amp; One / Session &lt;Alpha&gt;",
-      "空闲 · 配置 默认模型 + 默认 / 生效 默认模型 + 默认"
+      "Idle · configured Default model + Default / effective Default model + Default"
     ].join("\n")
   );
 });
@@ -459,38 +459,38 @@ test("buildManualPathConfirmMessage renders bold field labels and keeps the keyb
   assert.equal(
     rendered.text,
     [
-      "要在这个目录中新建会话吗？",
-      "<b>项目：</b> Project &amp; One",
-      "<b>路径：</b> /tmp/project&lt;one&gt;"
+      "Create a new session in this directory?",
+      "<b>Project: </b> Project &amp; One",
+      "<b>Path: </b> /tmp/project&lt;one&gt;"
     ].join("\n")
   );
-  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[0]?.text, "确认新建会话");
+  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[0]?.text, "Confirm new session");
 });
 
 test("buildProjectSelectedText renders a bold field label", () => {
-  assert.equal(buildProjectSelectedText("Project & One"), "<b>当前项目：</b> Project &amp; One");
+  assert.equal(buildProjectSelectedText("Project & One"), "<b>Current project：</b> Project &amp; One");
 });
 
 test("project creation and alias replies render bold field labels", () => {
   assert.equal(
     buildSessionCreatedText("Alias & One", "/tmp/project<one>"),
     [
-      "<b>已新建会话</b>",
-      "<b>会话名：</b> Alias &amp; One",
-      "<b>路径：</b> /tmp/project&lt;one&gt;"
+      "<b>Session Created</b>",
+      "<b>Session: </b> Alias &amp; One",
+      "<b>Path: </b> /tmp/project&lt;one&gt;"
     ].join("\n")
   );
-  assert.equal(buildProjectAliasRenamedText("Alias & One"), "<b>当前项目别名已更新为：</b> Alias &amp; One");
-  assert.equal(buildProjectAliasClearedText("Project & One"), "<b>已清除项目别名：</b> Project &amp; One");
+  assert.equal(buildProjectAliasRenamedText("Alias & One"), "<b>Current project alias updated to: </b> Alias &amp; One");
+  assert.equal(buildProjectAliasClearedText("Project & One"), "<b>Cleared project alias: </b> Project &amp; One");
 });
 
 test("session management replies render explicit session and project context", () => {
   assert.equal(
     (buildSessionSwitchedText as any)("Session & One", "Project & One"),
     [
-      "<b>已切换会话</b>",
-      "<b>会话名：</b> Session &amp; One",
-      "<b>项目：</b> Project &amp; One"
+      "<b>Switched to session</b>",
+      "<b>Session: </b> Session &amp; One",
+      "<b>Project: </b> Project &amp; One"
     ].join("\n")
   );
 
@@ -508,20 +508,20 @@ test("session management replies render explicit session and project context", (
       }
     ),
     [
-      "<b>已归档会话</b>",
-      "<b>会话名：</b> Session &amp; One",
-      "<b>项目：</b> Project &amp; One",
-      "<b>当前会话：</b> Session Two",
-      "<b>当前项目：</b> Alias Two"
+      "<b>Archived Sessions</b>",
+      "<b>Session: </b> Session &amp; One",
+      "<b>Project: </b> Project &amp; One",
+      "<b>Session: </b> Session Two",
+      "<b>Current project：</b> Alias Two"
     ].join("\n")
   );
 
   assert.equal(
     (buildUnarchiveSuccessText as any)("Session & One", "Project & One"),
     [
-      "<b>已恢复会话</b>",
-      "<b>会话名：</b> Session &amp; One",
-      "<b>项目：</b> Project &amp; One"
+      "<b>Resumed session</b>",
+      "<b>Session: </b> Session &amp; One",
+      "<b>Project: </b> Project &amp; One"
     ].join("\n")
   );
 });
@@ -572,9 +572,9 @@ test("buildProjectPickerMessage renders grouped candidates with path hints", () 
   assert.match(rendered.text, /已收藏/u);
   assert.match(rendered.text, /1\. Alias One/u);
   assert.match(rendered.text, /Repo\/team\/project-one/u);
-  assert.match(rendered.text, /最近 · 有历史会话/u);
+  assert.match(rendered.text, /Recent · Has history/u);
   assert.deepEqual(rendered.replyMarkup.inline_keyboard[0]?.map((button) => button.text), ["1"]);
-  assert.equal(rendered.replyMarkup.inline_keyboard.at(-1)?.[0]?.text, "浏览目录");
+  assert.equal(rendered.replyMarkup.inline_keyboard.at(-1)?.[0]?.text, "Browse");
 });
 
 test("project browser directory message renders entries and browse callbacks", () => {
@@ -592,8 +592,8 @@ test("project browser directory message renders entries and browse callbacks", (
     ]
   });
 
-  assert.match(rendered.text, /<b>文件浏览<\/b>/u);
-  assert.match(rendered.text, /<b>当前项目：<\/b> Alias One/u);
+  assert.match(rendered.text, /<b>File Browser<\/b>/u);
+  assert.match(rendered.text, /<b>Current project：<\/b> Alias One/u);
   assert.match(rendered.text, /1\. docs\//u);
   assert.match(rendered.text, /2\. README\.md · 2 KB/u);
   assert.deepEqual(parseCallbackData(rendered.replyMarkup.inline_keyboard[0]?.[0]?.callback_data ?? ""), {
@@ -647,9 +647,9 @@ test("project browser text preview and file info messages render safely", () => 
     sizeLabel: "64 KB",
     modifiedAtLabel: "2026-03-18T10:00:00.000Z"
   });
-  assert.match(info, /<b>文件信息<\/b>/u);
+  assert.match(info, /<b>File Info<\/b>/u);
   assert.match(info, /项目 &amp; One/u);
-  assert.match(info, /二进制或暂不支持预览/u);
+  assert.match(info, /Binary or unsupported preview/u);
 });
 
 test("buildRenameTargetPicker includes project alias clear action when needed", () => {
@@ -659,10 +659,10 @@ test("buildRenameTargetPicker includes project alias clear action when needed", 
     hasProjectAlias: true
   });
 
-  assert.match(rendered.text, /<b>当前项目：<\/b> Alias One/u);
-  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[0]?.text, "重命名会话");
-  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[1]?.text, "设置项目别名");
-  assert.equal(rendered.replyMarkup.inline_keyboard[1]?.[0]?.text, "清除项目别名");
+  assert.match(rendered.text, /<b>Current project：<\/b> Alias One/u);
+  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[0]?.text, "Rename Session");
+  assert.equal(rendered.replyMarkup.inline_keyboard[0]?.[1]?.text, "Set Project Alias");
+  assert.equal(rendered.replyMarkup.inline_keyboard[1]?.[0]?.text, "Clear Project Alias");
 });
 
 test("buildRuntimeStatusCard keeps only fixed runtime fields and renders progress on a new line", () => {
@@ -700,10 +700,10 @@ test("buildRuntimeStatusReplyMarkup uses a fixed collapsed plan label", () => {
     agentsExpanded: false
   });
 
-  assert.equal(replyMarkup?.inline_keyboard[0]?.[0]?.text, "计划清单");
-  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[0]?.text, "查看详情");
-  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[1]?.text, "命令");
-  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[2]?.text, "中断操作");
+  assert.equal(replyMarkup?.inline_keyboard[0]?.[0]?.text, "Plan");
+  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[0]?.text, "Inspect");
+  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[1]?.text, "Command");
+  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[2]?.text, "Stopoperation");
   assert.deepEqual(parseCallbackData(replyMarkup?.inline_keyboard.at(-1)?.[0]?.callback_data ?? ""), {
     kind: "status_inspect",
     sessionId: "session-1"
@@ -743,7 +743,7 @@ test("buildRuntimeHubReplyMarkup renders a fixed five-slot selector row without 
     "default",
     "default"
   ]);
-  assert.deepEqual(replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["计划清单", "Agent：1 个运行中"]);
+  assert.deepEqual(replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["Plan", "Agents: 1 running"]);
   assert.deepEqual(parseCallbackData(replyMarkup.inline_keyboard[0]?.[1]?.callback_data ?? ""), {
     kind: "hub_select",
     token: "hubtoken",
@@ -751,7 +751,7 @@ test("buildRuntimeHubReplyMarkup renders a fixed five-slot selector row without 
     slot: 2
   });
   const buttonLabels = replyMarkup.inline_keyboard.flat().map((button) => button.text).join("\n");
-  assert.doesNotMatch(buttonLabels, /查看详情|中断操作|Session Alpha|Project One/u);
+  assert.doesNotMatch(buttonLabels, /Inspect|Interrupt|Session Alpha|Project One/u);
 });
 
 test("buildRuntimeHubReplyMarkup can render shared bridge command actions", () => {
@@ -768,8 +768,8 @@ test("buildRuntimeHubReplyMarkup can render shared bridge command actions", () =
     ]
   });
 
-  assert.deepEqual(replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["状态", "详情"]);
-  assert.deepEqual(replyMarkup.inline_keyboard[2]?.map((button) => button.text), ["中断操作", "命令"]);
+  assert.deepEqual(replyMarkup.inline_keyboard[1]?.map((button) => button.text), ["Status", "Inspect"]);
+  assert.deepEqual(replyMarkup.inline_keyboard[2]?.map((button) => button.text), ["Stopoperation", "Command"]);
 });
 
 test("buildRuntimeStatusCard renders expanded running agents inline", () => {
@@ -815,7 +815,7 @@ test("buildRuntimeStatusCard renders optional runtime fields on separate lines",
 
   assert.match(text, /<b>Model With Reasoning<\/b> · gpt-5 \+ 高/u);
   assert.match(text, /<b>Plan Mode<\/b> · on/u);
-  assert.doesNotMatch(text, /<b>概览:<\/b>/u);
+  assert.doesNotMatch(text, /<b>Overview:<\/b>/u);
   assert.doesNotMatch(text, /\|/u);
 });
 
@@ -860,11 +860,11 @@ test("buildRuntimeStatusCard uses compact label-dot-value rows and zh localizati
   assert.equal(
     text,
     [
-      "<b>运行状态</b>",
-      "<b>会话</b> · 会话 Alpha",
-      "<b>状态</b> · 运行中",
-      "<b>进度</b> · 短进度",
-      "💡 提示：使用 /inspect 查看详情，使用 /interrupt 打断，使用 /status 查看状态。"
+      "<b>Runtime</b>",
+      "<b>Sessions</b> · 会话 Alpha",
+      "<b>Status</b> · 运行中",
+      "<b>Progress</b> · 短进度",
+      "💡 Tip: Use /inspect for details, /interrupt to stop, /status for status."
     ].join("\n")
   );
 });
@@ -880,9 +880,9 @@ test("buildRuntimeStatusCard can omit the footer", () => {
   assert.equal(
     text,
     [
-      "<b>运行状态</b>",
-      "<b>会话</b> · 会话 Alpha",
-      "<b>状态</b> · 运行中"
+      "<b>Runtime</b>",
+      "<b>Sessions</b> · 会话 Alpha",
+      "<b>Status</b> · 运行中"
     ].join("\n")
   );
 });
@@ -933,16 +933,16 @@ test("buildRuntimeHubMessage renders slot-based live sections with stable slot n
     completed: false
   });
 
-  assert.match(text, /🎯 <b>Active Hub<\/b> \[目录：1\/2\]/u);
-  assert.match(text, /<b>\[当前查看中的会话\]<\/b>/u);
-  assert.match(text, /━━━━━━━━━━━━━━━━━━[\s\S]*?🟢 <b>SESSION #3: telegram-codex-bridge<\/b>[\s\S]*?<i>\(状态: Running\)<\/i>[\s\S]*?<blockquote expandable>验证已经有积极信号了。<\/blockquote>/u);
-  assert.match(text, /<b>\[其他运行中的会话\]<\/b>/u);
-  assert.match(text, /🟢 <b>SESSION #1: algo-research<\/b>[\s\S]*?<i>\(状态: Running\)<\/i>[\s\S]*?<blockquote expandable>测试结果里有一个很有价值的现状信号。<\/blockquote>/u);
-  assert.match(text, /<b>\[最近结束的会话\]<\/b>/u);
-  assert.match(text, /🏁 <b>SESSION #2: app-server-test-client<\/b>[\s\S]*?<i>\(状态: 已完成\)<\/i>/u);
+  assert.match(text, /🎯 <b>Active Hub<\/b> \[Slot 1\/2\]/u);
+  assert.match(text, /<b>\[Viewed Session\]<\/b>/u);
+  assert.match(text, /━━━━━━━━━━━━━━━━━━[\s\S]*?🟢 <b>SESSION #3: telegram-codex-bridge<\/b>[\s\S]*?<i>\(Status: Running\)<\/i>[\s\S]*?<blockquote expandable>验证已经有积极信号了。<\/blockquote>/u);
+  assert.match(text, /<b>\[Other Running Sessions\]<\/b>/u);
+  assert.match(text, /🟢 <b>SESSION #1: algo-research<\/b>[\s\S]*?<i>\(Status: Running\)<\/i>[\s\S]*?<blockquote expandable>测试结果里有一个很有价值的现状信号。<\/blockquote>/u);
+  assert.match(text, /<b>\[Recently Completed\]<\/b>/u);
+  assert.match(text, /🟡 <b>SESSION #2: app-server-test-client<\/b>[\s\S]*?<i>\(Status: 已完成\)<\/i>/u);
   assert.doesNotMatch(text, /Folder: telegram-codex-bridge/u);
-  assert.doesNotMatch(text, /<i>\(状态: Running · 查看中\)<\/i>/u);
-  assert.doesNotMatch(text, /<b>\[当前输入会话\]<\/b>/u);
+  assert.doesNotMatch(text, /<i>\(Status: Running · Viewing\)<\/i>/u);
+  assert.doesNotMatch(text, /<b>\[Current input session\]<\/b>/u);
   assert.match(text, /💡 <i>\/notes \| \/inspect \| \/interrupt<\/i>/u);
 });
 
@@ -990,14 +990,14 @@ test("buildRuntimeHubMessage renders redesigned in-hub plan and agent detail mod
     completed: false
   });
 
-  assert.match(text, /<b>\[计划详情\]<\/b>/u);
-  assert.match(text, /1\. <b>进行中<\/b> · Collect protocol evidence/u);
-  assert.match(text, /2\. <b>已完成<\/b> · Wire inspect renderer/u);
-  assert.match(text, /3\. <b>待处理<\/b> · Ship docs refresh/u);
+  assert.match(text, /<b>\[PlanInspect\]<\/b>/u);
+  assert.match(text, /1\. <b>In Progress<\/b> · Collect protocol evidence/u);
+  assert.match(text, /2\. <b>Done<\/b> · Wire inspect renderer/u);
+  assert.match(text, /3\. <b>Pending<\/b> · Ship docs refresh/u);
   assert.match(text, /4\. Plain text step without parsed state/u);
-  assert.match(text, /<b>\[协作 Agent\]<\/b>/u);
-  assert.match(text, /🟢 <b>Pauli<\/b> · 运行中 · 正在整理 runtime docs/u);
-  assert.match(text, /🟡 <b>Fermat<\/b> · 等待初始化 · 等待状态更新/u);
+  assert.match(text, /<b>\[Collab Agents\]<\/b>/u);
+  assert.match(text, /🟢 <b>Pauli<\/b> · Running · 正在整理 runtime docs/u);
+  assert.match(text, /🟡 <b>Fermat<\/b> · Pending Init · Waiting for status update/u);
 });
 
 test("buildRuntimeHubMessage hides empty slot sections and marks completed hubs", () => {
@@ -1022,11 +1022,11 @@ test("buildRuntimeHubMessage hides empty slot sections and marks completed hubs"
     completed: true
   });
 
-  assert.match(text, /🎯 <b>Active Hub<\/b> \[目录：2\/2 · 已完成\]/u);
-  assert.match(text, /<b>\[最近结束的会话\]<\/b>/u);
-  assert.match(text, /🏁 <b>SESSION #1: algo-research<\/b>[\s\S]*?<i>\(状态: 已完成\)<\/i>/u);
-  assert.doesNotMatch(text, /当前查看中的会话/u);
-  assert.doesNotMatch(text, /其他运行中的会话/u);
+  assert.match(text, /🎯 <b>Active Hub<\/b> \[Slot 2\/2 · Done\]/u);
+  assert.match(text, /<b>\[Recently Completed\]<\/b>/u);
+  assert.match(text, /🟡 <b>SESSION #1: algo-research<\/b>[\s\S]*?<i>\(Status: 已完成\)<\/i>/u);
+  assert.doesNotMatch(text, /Viewed Session/u);
+  assert.doesNotMatch(text, /Other Running Sessions/u);
 });
 
 test("buildRuntimeHubMessage renders a separate current input session when the foreground session is idle", () => {
@@ -1071,13 +1071,13 @@ test("buildRuntimeHubMessage renders a separate current input session when the f
     isMainHub: true
   });
 
-  assert.match(text, /🎯 <b>Active Hub<\/b> \[目录：1\/1 · 2 个会话\]/u);
-  assert.match(text, /<b>\[当前输入会话\]<\/b>/u);
-  assert.match(text, /🟡 <b>SESSION: tweakcc<\/b>[\s\S]*?<i>\(状态: 空闲\)<\/i>[\s\S]*?<i>\(当前输入\)<\/i>/u);
-  assert.match(text, /<b>\[当前查看中的运行会话\]<\/b>/u);
-  assert.match(text, /🟢 <b>SESSION #1: t3code<\/b>[\s\S]*?<i>\(状态: Running\)<\/i>[\s\S]*?<i>\(查看中\)<\/i>[\s\S]*?<blockquote expandable>文本给的是骨架，但代码已经漂移了。<\/blockquote>/u);
-  assert.match(text, /<b>\[其他运行中的会话\]<\/b>/u);
-  assert.match(text, /🟢 <b>SESSION #2: sub2api<\/b>[\s\S]*?<i>\(状态: Running\)<\/i>[\s\S]*?<blockquote expandable>前端和引导流都要核对。<\/blockquote>/u);
+  assert.match(text, /🎯 <b>Active Hub<\/b> \[Slot 1\/1 · 2 session\(s\)\]/u);
+  assert.match(text, /<b>\[Current input session\]<\/b>/u);
+  assert.match(text, /🟡 <b>SESSION: tweakcc<\/b>[\s\S]*?<i>\(Status: 空闲\)<\/i>[\s\S]*?<i>\(Current input\)<\/i>/u);
+  assert.match(text, /<b>\[Viewing the running sessions\]<\/b>/u);
+  assert.match(text, /🟢 <b>SESSION #1: t3code<\/b>[\s\S]*?<i>\(Status: Running\)<\/i>[\s\S]*?<i>\(Viewing\)<\/i>[\s\S]*?<blockquote expandable>文本给的是骨架，但代码已经漂移了。<\/blockquote>/u);
+  assert.match(text, /<b>\[Other Running Sessions\]<\/b>/u);
+  assert.match(text, /🟢 <b>SESSION #2: sub2api<\/b>[\s\S]*?<i>\(Status: Running\)<\/i>[\s\S]*?<blockquote expandable>前端和引导流都要核对。<\/blockquote>/u);
   assert.doesNotMatch(text, /Folder: tweakcc/u);
   assert.doesNotMatch(text, /Folder: t3code/u);
 });
@@ -1137,7 +1137,7 @@ test("buildRuntimePreferencesMessage renders v4 callbacks for toggle and save ac
     page: 0
   });
 
-  assert.match(rendered.text, /已选字段：<\/b> 2 个/u);
+  assert.match(rendered.text, /Selected:<\/b> 2/u);
   assert.deepEqual(parseCallbackData(rendered.replyMarkup.inline_keyboard[0]?.[0]?.callback_data ?? ""), {
     kind: "runtime_toggle",
     token: "token123",
@@ -1158,13 +1158,13 @@ test("buildRuntimePreferencesMessage includes v4 cli fields and keeps bridge ext
   const buttonText = rendered.replyMarkup.inline_keyboard.flat().map((button) => button.text).join("\n");
 
   assert.match(rendered.text, /Codex CLI/u);
-  assert.match(rendered.text, /当前分组：<\/b> Codex CLI/u);
+  assert.match(rendered.text, /Current group:<\/b> Codex CLI/u);
   assert.doesNotMatch(rendered.text, /undefined/u);
-  assert.match(rendered.text, /模型/u);
-  assert.match(rendered.text, /当前目录/u);
-  assert.match(rendered.text, /当前步骤/u);
-  assert.match(rendered.text, /最终答复已就绪/u);
-  assert.doesNotMatch(buttonText, /项目路径/u);
+  assert.match(rendered.text, /Model/u);
+  assert.match(rendered.text, /CurrentDirectory/u);
+  assert.match(rendered.text, /Current Step/u);
+  assert.match(rendered.text, /Final Answer Ready/u);
+  assert.doesNotMatch(buttonText, /Project Path/u);
 });
 
 test("buildRuntimePreferencesMessage includes the Plan mode bridge field", () => {
@@ -1196,8 +1196,8 @@ test("buildRuntimePreferencesAppliedMessage renders selected field labels in ord
   assert.equal(
     rendered,
     [
-      "<b>已应用 Runtime 卡片字段</b>",
-      "<b>当前字段：</b> 模型名、Plan mode、线程 ID（旧）"
+      "<b>Applied Runtime Card Fields</b>",
+      "<b>Current fields:</b> Model, Plan mode, Thread ID (Legacy)"
     ].join("\n")
   );
 });
@@ -1206,8 +1206,8 @@ test("buildRuntimePreferencesAppliedMessage renders none when no fields are sele
   assert.equal(
     buildRuntimePreferencesAppliedMessage([]),
     [
-      "<b>已应用 Runtime 卡片字段</b>",
-      "<b>当前字段：</b> 无"
+      "<b>Applied Runtime Card Fields</b>",
+      "<b>Current fields:</b> None"
     ].join("\n")
   );
 });
@@ -1229,8 +1229,8 @@ test("buildRuntimeStatusReplyMarkup adds an agent button when running subagents 
     agentsExpanded: false
   });
 
-  assert.equal(replyMarkup?.inline_keyboard[0]?.[0]?.text, "Agent：1 个运行中");
-  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[0]?.text, "查看详情");
+  assert.equal(replyMarkup?.inline_keyboard[0]?.[0]?.text, "Agents: 1 running");
+  assert.equal(replyMarkup?.inline_keyboard.at(-1)?.[0]?.text, "Inspect");
 });
 
 test("buildRuntimeErrorCard renders bold field labels and escapes detail text", () => {
@@ -1245,7 +1245,7 @@ test("buildRuntimeErrorCard renders bold field labels and escapes detail text", 
     text,
     [
       "<b>Error</b>",
-      "<b>会话</b> · Session &lt;Alpha&gt;",
+      "<b>Sessions</b> · Session &lt;Alpha&gt;",
       "<b>Project:</b> Project &amp; One",
       "<b>Title:</b> Runtime &lt;error&gt;",
       "<b>Detail:</b> Need &lt;retry&gt;"
@@ -1253,7 +1253,7 @@ test("buildRuntimeErrorCard renders bold field labels and escapes detail text", 
   );
 });
 
-test("buildInspectText renders a concise Chinese inspect view without duplicate or debug-heavy sections", () => {
+test("buildInspectText renders a concise English inspect view without duplicate or debug-heavy sections", () => {
   const text = buildInspectText(
     createInspectSnapshot({
       recentStatusUpdates: ["Searching <docs>"],
@@ -1286,31 +1286,31 @@ test("buildInspectText renders a concise Chinese inspect view without duplicate 
     }
   );
 
-  assert.match(text, /^<b>当前任务详情<\/b>/u);
-  assert.match(text, /<b>会话：<\/b> Project &amp; One/u);
-  assert.doesNotMatch(text, /<b>项目：<\/b>/u);
-  assert.match(text, /<b>状态：<\/b> 执行中/u);
-  assert.match(text, /<b>当前动作：<\/b> 正在运行命令：pnpm test/u);
-  assert.match(text, /<b>已耗时：<\/b> 5s/u);
-  assert.match(text, /<b>最近结论：<\/b> Searching &lt;docs&gt;/u);
-  assert.match(text, /<b>最终答复：<\/b> 已就绪/u);
-  assert.match(text, /<b>最近动作<\/b>/u);
+  assert.match(text, /^<b>Current Task Inspect<\/b>/u);
+  assert.match(text, /<b>Sessions: <\/b> Project &amp; One/u);
+  assert.doesNotMatch(text, /<b>Project: <\/b>/u);
+  assert.match(text, /<b>Status: <\/b> Running/u);
+  assert.match(text, /<b>Current Action: <\/b> Running command: pnpm test/u);
+  assert.match(text, /<b>Elapsed: <\/b> 5s/u);
+  assert.match(text, /<b>Latest Conclusion: <\/b> Searching &lt;docs&gt;/u);
+  assert.match(text, /<b>Final Response: <\/b> Ready/u);
+  assert.match(text, /<b>Recent Actions<\/b>/u);
   assert.match(text, /1\. .*Started &lt;pnpm test&gt;/u);
-  assert.match(text, /<b>最近命令<\/b>/u);
-  assert.match(text, /1\. <b>命令：<\/b> \$ pnpm test/u);
-  assert.match(text, /- <b>状态：<\/b> 进行中/u);
-  assert.match(text, /- <b>结果：<\/b> 26\/26 &lt;ok&gt;/u);
+  assert.match(text, /<b>Recent Commands<\/b>/u);
+  assert.match(text, /1\. <b>Command: <\/b> \$ pnpm test/u);
+  assert.match(text, /- <b>Status: <\/b> In Progress/u);
+  assert.match(text, /- <b>Result: <\/b> 26\/26 &lt;ok&gt;/u);
   assert.doesNotMatch(text, /&nbsp;/u);
-  assert.match(text, /<b>最近文件变更<\/b>/u);
+  assert.match(text, /<b>Recent File Changes<\/b>/u);
   assert.match(text, /- Updated src\/service\.ts &lt;done&gt;/u);
-  assert.match(text, /<b>最近工具与搜索<\/b>/u);
+  assert.match(text, /<b>Recent Tools &amp; Search<\/b>/u);
   assert.match(text, /- Searching &lt;docs&gt;/u);
-  assert.match(text, /<b>计划清单<\/b>/u);
+  assert.match(text, /<b>Plan<\/b>/u);
   assert.match(text, /- Wire inspect renderer \(inProgress\)/u);
-  assert.match(text, /<b>补充说明<\/b>/u);
+  assert.match(text, /<b>Additional Notes<\/b>/u);
   assert.match(text, /- Checked &lt;final&gt; answer/u);
   assert.doesNotMatch(text, /Debug file/u);
-  assert.doesNotMatch(text, /最近网页搜索/u);
+  assert.doesNotMatch(text, /Recent Web Searches/u);
 });
 
 test("buildInspectText separates checklist, proposed plan, and answered interactions", () => {
@@ -1322,11 +1322,11 @@ test("buildInspectText separates checklist, proposed plan, and answered interact
     ]
   } as any));
 
-  assert.match(text, /<b>计划清单<\/b>/u);
+  assert.match(text, /<b>Plan<\/b>/u);
   assert.match(text, /Collect protocol evidence \(completed\)/u);
-  assert.match(text, /<b>方案草稿<\/b>/u);
+  assert.match(text, /<b>Plan Draft<\/b>/u);
   assert.match(text, /Final proposal/u);
-  assert.match(text, /<b>最近已答交互<\/b>/u);
+  assert.match(text, /<b>Recent Answered<\/b>/u);
   assert.match(text, /Env: staging/u);
 });
 
@@ -1348,8 +1348,8 @@ test("buildInteractionResolvedCard can render expandable answered questionnaire 
     interactionId: "ix-1"
   } as any);
 
-  assert.match(collapsed.text, /<b>结果：<\/b> 已提交 2 个回答/u);
-  assert.equal(collapsed.replyMarkup?.inline_keyboard[0]?.[0]?.text, "查看已提交回答");
+  assert.match(collapsed.text, /<b>Result: <\/b> 已提交 2 个回答/u);
+  assert.equal(collapsed.replyMarkup?.inline_keyboard[0]?.[0]?.text, "View Submitted Answers");
 
   const expanded = buildInteractionResolvedCard({
     title: "Codex 需要更多信息",
@@ -1367,7 +1367,7 @@ test("buildInteractionResolvedCard can render expandable answered questionnaire 
 
   assert.match(expanded.text, /Which environment\?/u);
   assert.match(expanded.text, /staging/u);
-  assert.equal(expanded.replyMarkup?.inline_keyboard[0]?.[0]?.text, "收起已提交回答");
+  assert.equal(expanded.replyMarkup?.inline_keyboard[0]?.[0]?.text, "Less Submitted Answers");
 });
 
 test("buildInspectViewMessage supports collapse and paged expansion", () => {
@@ -1383,7 +1383,7 @@ test("buildInspectViewMessage supports collapse and paged expansion", () => {
     page: 0,
     collapsed: true
   });
-  assert.match(collapsed.text, /详情已折叠/u);
+  assert.match(collapsed.text, /Inspect collapsed/u);
   assert.deepEqual(parseCallbackData(collapsed.replyMarkup.inline_keyboard[0]?.[0]?.callback_data ?? ""), {
     kind: "inspect_expand",
     sessionId: "session-1",
@@ -1397,7 +1397,7 @@ test("buildInspectViewMessage supports collapse and paged expansion", () => {
     collapsed: false
   });
   assert.ok(expanded.totalPages >= 2);
-  assert.match(expanded.text, /详情页：<\/b> 2\//u);
+  assert.match(expanded.text, /Inspect page: <\/b> 2\//u);
   assert.deepEqual(parseCallbackData(expanded.replyMarkup.inline_keyboard[0]?.[0]?.callback_data ?? ""), {
     kind: "inspect_page",
     sessionId: "session-1",
@@ -1704,8 +1704,8 @@ test("resolved and expired interaction cards drop action buttons", () => {
 
   assert.equal(resolved.replyMarkup, undefined);
   assert.equal(expired.replyMarkup, undefined);
-  assert.match(resolved.text, /已处理/u);
-  assert.match(expired.text, /已过期/u);
+  assert.match(resolved.text, /Processed/u);
+  assert.match(expired.text, /Expired/u);
 });
 
 test("interaction card builders can append a /hub hint", () => {
@@ -1754,7 +1754,7 @@ test("interaction card builders can append shared bridge action buttons", () => 
     bridgeActions: [{ command: "hub" }]
   });
 
-  assert.equal(approval.replyMarkup.inline_keyboard.at(-1)?.[0]?.text, "运行卡");
+  assert.equal(approval.replyMarkup.inline_keyboard.at(-1)?.[0]?.text, "Hub");
 });
 
 test("buildInspectText includes pending interaction summaries when present", () => {
@@ -1772,9 +1772,9 @@ test("buildInspectText includes pending interaction summaries when present", () 
     })
   );
 
-  assert.match(text, /待处理交互/u);
+  assert.match(text, /Pending Interactions/u);
   assert.match(text, /questionnaire/u);
-  assert.match(text, /等待文字回答/u);
+  assert.match(text, /Waiting for text answer/u);
 });
 
 test("buildInspectText renders canceled pending-interaction summaries when provided", () => {
@@ -1793,7 +1793,7 @@ test("buildInspectText renders canceled pending-interaction summaries when provi
   );
 
   assert.match(text, /approval/u);
-  assert.match(text, /已取消/u);
+  assert.match(text, /Cancelled/u);
 });
 
 test("renderFinalAnswerHtmlChunks converts common Markdown into Telegram-safe HTML", () => {

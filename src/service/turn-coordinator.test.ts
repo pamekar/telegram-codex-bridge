@@ -983,7 +983,7 @@ test("TurnCoordinator delivers review results when review mode exits without a p
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /no code changes/u);
-    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1099,7 +1099,7 @@ test("TurnCoordinator delivers review outer turn results from the durable inner 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /missing regression test for split-turn recovery/u);
-    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1161,7 +1161,7 @@ test("TurnCoordinator delivers split-turn review findings from live review items
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /Correlate review fallback without UUIDv7 ordering assumptions/u);
-    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1229,7 +1229,7 @@ test("TurnCoordinator uses the observed live review turn id instead of UUID orde
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /included a trailing summary/u);
-    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1297,7 +1297,7 @@ test("TurnCoordinator ignores subagent turns when tracking review result candida
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /subagent text must not be delivered/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
@@ -1355,7 +1355,7 @@ test("TurnCoordinator delivers review outer turn trailing agent text when the du
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
     assert.match(sentHtmlMessages[0]?.html ?? "", /included a trailing summary/u);
-    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1400,7 +1400,7 @@ test("TurnCoordinator does not reuse an older completed review when the current 
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /stale review must not be delivered/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
@@ -1620,7 +1620,7 @@ test("TurnCoordinator disables review fallback and preferred history reuse when 
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.doesNotMatch(
       sentHtmlMessages[0]?.html ?? "",
       /Old review output must not be reused after baseline failure/u
@@ -1667,7 +1667,7 @@ test("TurnCoordinator keeps non-review trailing agent text out of final-answer r
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /This intermediate text should stay hidden/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
@@ -1711,7 +1711,7 @@ test("TurnCoordinator does not bind a non-review outer turn to a neighboring rev
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.doesNotMatch(sentHtmlMessages[0]?.html ?? "", /neighboring review result should not be reused/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
@@ -1745,7 +1745,7 @@ test("TurnCoordinator completes with the fallback terminal message when thread h
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(store.getSessionById(session.sessionId)?.status, "idle");
-    assert.match(sentHtmlMessages[0]?.html ?? "", /没有可返回的最终答复/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /no final answer was returned/u);
     assert.deepEqual(finalizedHandoffs, [{ chatId: "chat-1", sessionId: session.sessionId }]);
   } finally {
     await cleanup();
@@ -1887,7 +1887,7 @@ test("TurnCoordinator leaves a deferred terminal notice when final answer delive
 
     assert.equal(coordinator.getActiveTurn(), null);
     assert.equal(sentHtmlMessages.length, 1);
-    assert.match(sentHtmlMessages[0]?.html ?? "", /暂未送达/u);
+    assert.match(sentHtmlMessages[0]?.html ?? "", /not yet delivered/u);
     const views = store.listFinalAnswerViews("chat-1");
     assert.equal(views.length, 1);
     assert.equal(views[0]?.deliveryState, "deferred_notice_visible");
@@ -1966,7 +1966,7 @@ test("TurnCoordinator does not reanchor the hub after a failed-turn notice", asy
     });
 
     assert.equal(coordinator.getActiveTurn(), null);
-    assert.deepEqual(safeMessages, ["这次操作未成功完成，请重试。"]);
+    assert.deepEqual(safeMessages, ["This operation did not complete successfully，Please retry。"]);
     assert.deepEqual(reanchorReasons, []);
   } finally {
     await cleanup();
@@ -2293,7 +2293,7 @@ test("TurnCoordinator rejects unknown dynamic tool calls and journals the reject
       message: "Dynamic tool call is not supported by the active bridge pack: view_image"
     }]);
     assert.equal(safeMessages.length, 1);
-    assert.match(safeMessages[0] ?? "", /动态工具调用/u);
+    assert.match(safeMessages[0] ?? "", /dynamic tool call/u);
     assert.deepEqual(reanchorReasons, ["known_unsupported_server_request"]);
     assert.ok(debugFilePath);
 
@@ -2325,7 +2325,7 @@ test("TurnCoordinator fails the active turn when the app-server exits mid-run", 
       state: "failed",
       reason: "app_server_lost"
     }]);
-    assert.deepEqual(safeMessages, ["Codex 服务暂时不可用，请稍后重试。"]);
+    assert.deepEqual(safeMessages, ["Codex service temporarily unavailable. Please retry later."]);
     assert.equal(store.getSessionById(session.sessionId)?.status, "failed");
     assert.equal(store.getSessionById(session.sessionId)?.failureReason, "app_server_lost");
   } finally {

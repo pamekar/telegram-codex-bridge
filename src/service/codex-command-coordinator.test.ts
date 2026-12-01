@@ -239,10 +239,10 @@ test("CodexCommandCoordinator lists skills and turns /skill into structured inpu
     await coordinator.handleSkills("1");
     await coordinator.handleSkill("1", "deploy :: ship it");
 
-    assert.match(sentMessages[0] ?? "", /当前会话：Project One/u);
-    assert.match(sentMessages[0] ?? "", /当前项目：Project One/u);
-    assert.match(sentMessages[0] ?? "", /可用技能/u);
-    assert.match(sentMessages[0] ?? "", /\[启用\] deploy \| Deploy the current project/u);
+    assert.match(sentMessages[0] ?? "", /Session: Project One/u);
+    assert.match(sentMessages[0] ?? "", /Current project：Project One/u);
+    assert.match(sentMessages[0] ?? "", /Available Skills/u);
+    assert.match(sentMessages[0] ?? "", /\[enabled\] deploy \| Deploy the current project/u);
     assert.deepEqual(submittedInputs, [{
       chatId: "1",
       sessionId: session.sessionId,
@@ -282,10 +282,10 @@ test("CodexCommandCoordinator owns model picker selection and persists the chose
     await coordinator.handleModel("1", "");
     await coordinator.handleModelPickCallback("cb-model", "1", 1301, session.sessionId, 0);
 
-    assert.match(sentMessages[0] ?? "", /选择模型/u);
+    assert.match(sentMessages[0] ?? "", /Model Selector/u);
     assert.equal(store.getActiveSession("1")?.selectedModel, "gpt-4.1");
     assert.equal(store.getActiveSession("1")?.selectedReasoningEffort, null);
-    assert.match(editedMessages.at(-1)?.text ?? "", /已为会话「Project One」设置模型：gpt-4.1 \+ 默认/u);
+    assert.match(editedMessages.at(-1)?.text ?? "", /Model for session "Project One" set to: gpt-4.1 \+ Default/u);
     assert.deepEqual(answeredCallbackQueries, [{ callbackQueryId: "cb-model" }]);
   } finally {
     await cleanup();
@@ -351,19 +351,19 @@ test("CodexCommandCoordinator lists plugins and handles install and uninstall fl
     await coordinator.handlePlugin("1", "install repo-market/deploy");
     await coordinator.handlePlugin("1", "uninstall repo.logs");
 
-    assert.match(sentMessages[0] ?? "", /当前会话：Project One/u);
-    assert.match(sentMessages[0] ?? "", /当前项目：Project One/u);
-    assert.match(sentMessages[0] ?? "", /可用插件/u);
-    assert.match(sentMessages[0] ?? "", /\[已安装\]\[启用\] repo\.logs \| Logs/u);
+    assert.match(sentMessages[0] ?? "", /Session: Project One/u);
+    assert.match(sentMessages[0] ?? "", /Current project：Project One/u);
+    assert.match(sentMessages[0] ?? "", /Available Plugins/u);
+    assert.match(sentMessages[0] ?? "", /\[installed\]\[enabled\] repo\.logs \| Logs/u);
     assert.match(sentMessages[0] ?? "", /repo-market\/deploy/u);
     assert.deepEqual(installCalls, [{
       marketplacePath: "/marketplaces/repo",
       pluginName: "deploy"
     }]);
     assert.deepEqual(uninstallCalls, ["repo.logs"]);
-    assert.match(sentMessages[1] ?? "", /已为项目「Project One」安装插件：deploy/u);
+    assert.match(sentMessages[1] ?? "", /Installed plugin "deploy" for project "Project One"/u);
     assert.match(sentMessages[1] ?? "", /Slack/u);
-    assert.match(sentMessages[2] ?? "", /已为项目「Project One」卸载插件：repo\.logs/u);
+    assert.match(sentMessages[2] ?? "", /Uninstalled plugin "repo\.logs" from project "Project One"/u);
   } finally {
     await cleanup();
   }
@@ -394,7 +394,7 @@ test("CodexCommandCoordinator starts review mode in a dedicated session when the
     assert.notEqual(reviewSession?.sessionId, session.sessionId);
     assert.equal(reviewSession?.threadId, "thread-review-new");
     assert.equal(reviewSession?.selectedModel, "gpt-5");
-    assert.match(sentMessages[0] ?? "", /已创建审查会话/u);
+    assert.match(sentMessages[0] ?? "", /Created review session/u);
     assert.deepEqual(reviewCalls, [{
       threadId: "thread-source",
       target: { type: "baseBranch", branch: "main" },
@@ -439,7 +439,7 @@ test("CodexCommandCoordinator direct rollback updates session head and clears re
     assert.deepEqual(clearedRecentActivity, [session.sessionId]);
     assert.equal(store.getSessionById(session.sessionId)?.lastTurnId, "turn-after-rollback");
     assert.equal(store.getSessionById(session.sessionId)?.lastTurnStatus, "completed");
-    assert.match(sentMessages.at(-1) ?? "", /已为会话「Project One」回滚最近 1 个 turn/u);
+    assert.match(sentMessages.at(-1) ?? "", /For session "Project One" rolled back the last 1 turn\(s\)/u);
   } finally {
     await cleanup();
   }
@@ -462,7 +462,7 @@ test("CodexCommandCoordinator compact requests thread compaction for the active 
     await coordinator.handleCompact("1");
 
     assert.deepEqual(compactCalls, ["thread-compact"]);
-    assert.match(sentMessages.at(-1) ?? "", /已为会话「Project One」请求压缩当前线程/u);
+    assert.match(sentMessages.at(-1) ?? "", /For session "Project One" requested to compact the current thread/u);
   } finally {
     await cleanup();
   }
@@ -511,13 +511,13 @@ test("CodexCommandCoordinator clear starts a replacement thread and archives the
     }]);
     assert.deepEqual(clearedRecentActivity, [session.sessionId]);
     assert.deepEqual(syncCurrentSessionCardReasons, ["session_cleared"]);
-    assert.match(sentMessages.at(-1) ?? "", /已清空会话「Project One」的上下文/u);
-    assert.match(sentMessages.at(-1) ?? "", /立即切换到新的 Codex 线程/u);
+    assert.match(sentMessages.at(-1) ?? "", /Cleared context for session "Project One"/u);
+    assert.match(sentMessages.at(-1) ?? "", /switched to a new Codex thread/u);
 
     const archived = store.listSessions("1", { archived: true });
     assert.equal(archived.length, 1);
     assert.equal(archived[0]?.threadId, "thread-clear");
-    assert.match(archived[0]?.displayName ?? "", /清空前：Project One/u);
+    assert.match(archived[0]?.displayName ?? "", /Before clear: Project One/u);
   } finally {
     await cleanup();
   }

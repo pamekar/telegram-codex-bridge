@@ -279,8 +279,8 @@ test("handleNew deletes the previous picker and sends a fresh picker message", a
     await coordinator.handleNew("chat-1");
 
     assert.equal(sentMessages.length, 2);
-    assert.match(sentMessages[0]?.text ?? "", /选择要新建会话的项目/u);
-    assert.match(sentMessages[1]?.text ?? "", /选择要新建会话的项目/u);
+    assert.match(sentMessages[0]?.text ?? "", /Select a project for a new session/u);
+    assert.match(sentMessages[1]?.text ?? "", /Select a project for a new session/u);
     assert.deepEqual(deletedMessages, [firstPickerMessageId]);
     assert.deepEqual(editedMessages, []);
     assert.equal((coordinator as any).pickerStates.get("chat-1")?.interactiveMessageId, sentMessages[1]?.messageId);
@@ -315,7 +315,7 @@ test("returnToProjectPicker deletes the current picker and sends a fresh picker 
     await coordinator.returnToProjectPicker("chat-1", currentInteractiveMessageId);
 
     assert.equal(sentMessages.length, 2);
-    assert.match(sentMessages[1]?.text ?? "", /选择要新建会话的项目/u);
+    assert.match(sentMessages[1]?.text ?? "", /Select a project for a new session/u);
     assert.deepEqual(deletedMessages, [currentInteractiveMessageId]);
     assert.equal(editedMessages[0]?.messageId, firstPickerMessageId);
     assert.equal((coordinator as any).pickerStates.get("chat-1")?.interactiveMessageId, sentMessages[1]?.messageId);
@@ -358,7 +358,7 @@ test("stale picker message ids expire after a newer picker is sent", async () =>
 
     assert.equal(store.getActiveSession("chat-1"), null);
     assert.deepEqual(deletedMessages, [firstPickerMessageId]);
-    assert.equal(sentMessages.at(-1)?.text, "这个按钮已过期，请重新操作。");
+    assert.equal(sentMessages.at(-1)?.text, "This button has expired. Please try again.");
     assert.equal((coordinator as any).pickerStates.get("chat-1")?.interactiveMessageId, secondPickerMessageId);
   } finally {
     await cleanup();
@@ -642,7 +642,7 @@ test("handleArchive keeps hard-failing when the remote archive error is not a st
     assert.equal(store.getSessionById(session.sessionId)?.archived, false);
     assert.deepEqual(archiveHookCalls, []);
     assert.deepEqual(currentSessionCardCalls, []);
-    assert.equal(sentMessages.at(-1)?.text, "当前无法归档这个会话，请稍后重试。");
+    assert.equal(sentMessages.at(-1)?.text, "Unable to archive this session temporarily. Please try again later.");
     assert.deepEqual(droppedPendingOps, [{ threadId: "thread-1", opId: 11 }]);
   } finally {
     await cleanup();

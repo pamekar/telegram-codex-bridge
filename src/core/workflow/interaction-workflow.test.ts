@@ -182,14 +182,14 @@ test("createInteractionCardView returns semantic answered details for questionna
     kind: "resolved",
     title: "Codex 需要更多信息",
     state: "answered",
-    summary: "Codex 需要更多信息 / 环境: prod / 备注: 已提交敏感回答，不显示内容",
+    summary: "Codex 需要更多信息 / 环境: prod / 备注: Sensitive answer submitted, content hidden",
     details: [
       "1. 环境",
-      "问题：部署到哪个环境？",
-      "回答：prod",
+      "Issues: 部署到哪个环境？",
+      "Answer: prod",
       "2. 备注",
-      "问题：补充说明",
-      "回答：已提交敏感回答，不显示内容"
+      "Issues: 补充说明",
+      "Answer: Sensitive answer submitted, content hidden"
     ],
     expandable: true,
     expanded: true,
@@ -214,7 +214,7 @@ test("createInteractionCardView preserves declined permissions summaries", () =>
     kind: "resolved",
     title: "Codex 需要权限批准",
     state: "answered",
-    summary: "已拒绝（turn）",
+    summary: "Rejected（turn）",
     details: [],
     expandable: false,
     expanded: false,
@@ -250,7 +250,7 @@ test("createInteractionCardView preserves MCP form submission summaries", () => 
     kind: "resolved",
     title: "MCP 需要更多信息",
     state: "answered",
-    summary: "已提交 4 个字段",
+    summary: "Submitted 4 field(s)",
     details: [],
     expandable: false,
     expanded: false,
@@ -281,7 +281,7 @@ test("createInteractionCardView returns semantic terminal views for failed or ex
     kind: "resolved",
     title: "Codex 需要命令批准",
     state: "failed",
-    summary: "当前控制面未能送达这条交互。",
+    summary: "The control surface failed to deliver this interaction.",
     details: [],
     expandable: false,
     expanded: false,
@@ -290,6 +290,6 @@ test("createInteractionCardView returns semantic terminal views for failed or ex
   assert.deepEqual(expired, {
     kind: "expired",
     title: "Codex 需要更多信息",
-    reason: "当前操作已结束，交互已失效。"
+    reason: "The operation has ended. This interaction is no longer valid."
   });
 });

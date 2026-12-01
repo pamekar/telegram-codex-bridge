@@ -30,7 +30,7 @@ test("RuntimeNoticeBroadcaster persists failed deliveries per chat binding", asy
   } as never);
 
   assert.equal(sent.length, 2);
-  assert.match(sent[0]?.text ?? "", /Codex configuration warning: bad config/u);
+  assert.match(sent[0]?.text ?? "", /Codex Config warning：bad config/u);
   assert.equal(notices.length, 1);
   assert.equal(notices[0]?.chatId, "chat-fail");
   assert.equal(notices[0]?.type, "app_server_notice");

@@ -410,16 +410,16 @@ test("tracks token usage, diff, hook summaries, and runtime notices without leak
   );
 
   const status = tracker.getStatus("2026-03-10T10:10:01.000Z");
-  assert.equal(status.latestProgress, "终端输入请求未转发到当前控制面：continue?");
+  assert.equal(status.latestProgress, "Terminal input request not forwarded to the control surface: continue?");
 
   const inspect = tracker.getInspectSnapshot("2026-03-10T10:10:01.000Z");
   assert.equal(inspect.tokenUsage?.lastTotalTokens, 24);
   assert.equal(inspect.tokenUsage?.totalTokens, 240);
-  assert.equal(inspect.latestDiffSummary, "差异更新：1 个文件 / +1 / -1");
+  assert.equal(inspect.latestDiffSummary, "Diff updated: 1  files / +1 / -1");
   assert.match(inspect.recentHookSummaries[0] ?? "", /hook sessionStart/u);
-  assert.equal(inspect.terminalInteractionSummary, "终端输入请求未转发到当前控制面：continue?");
-  assert.match(inspect.recentNoticeSummaries.join("\n"), /配置警告/u);
-  assert.match(inspect.recentNoticeSummaries.join("\n"), /模型已改道/u);
+  assert.equal(inspect.terminalInteractionSummary, "Terminal input request not forwarded to the control surface: continue?");
+  assert.match(inspect.recentNoticeSummaries.join("\n"), /Config warning/u);
+  assert.match(inspect.recentNoticeSummaries.join("\n"), /Model rerouted/u);
 });
 
 test("tracks running subagents and their latest progress separately from the main thread", () => {
@@ -1087,7 +1087,7 @@ test("tracker treats item-level compaction completion as the authoritative compa
   );
 
   const inspect = tracker.getInspectSnapshot("2026-04-08T10:06:03.000Z");
-  assert.equal(inspect.recentNoticeSummaries.includes("上下文已压缩"), true);
+  assert.equal(inspect.recentNoticeSummaries.includes("Context compacted"), true);
   assert.match(inspect.recentTransitions.at(-1)?.summary ?? "", /compaction/u);
 });
 
@@ -1124,7 +1124,7 @@ test("tracker clears stale active compaction items when started and completed li
   assert.equal(inspect.activeItemType, null);
   assert.equal(inspect.activeItemId, null);
   assert.equal(inspect.currentItemDurationSec, null);
-  assert.equal(inspect.recentNoticeSummaries.includes("上下文已压缩"), true);
+  assert.equal(inspect.recentNoticeSummaries.includes("Context compacted"), true);
 });
 
 test("tracker clears stale active compaction items when only the compatibility compaction notification arrives", () => {
@@ -1156,7 +1156,7 @@ test("tracker clears stale active compaction items when only the compatibility c
   assert.equal(inspect.activeItemType, null);
   assert.equal(inspect.activeItemId, null);
   assert.equal(inspect.currentItemDurationSec, null);
-  assert.equal(inspect.recentNoticeSummaries.includes("上下文已压缩"), true);
+  assert.equal(inspect.recentNoticeSummaries.includes("Context compacted"), true);
 });
 
 test("plan progress prefers the in-progress step over earlier pending steps", () => {

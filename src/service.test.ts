@@ -1037,11 +1037,11 @@ test("archive command archives the active session, switches active session, and 
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已归档会话</b>",
-        "<b>会话名：</b> Session Alpha",
-        "<b>项目：</b> Project One",
-        "<b>当前会话：</b> Session Beta",
-        "<b>当前项目：</b> Project Two"
+        "<b>Archived Sessions</b>",
+        "<b>Session: </b> Session Alpha",
+        "<b>Project: </b> Project One",
+        "<b>Session: </b> Session Beta",
+        "<b>Current project：</b> Project Two"
       ].join("\n")
     );
   } finally {
@@ -1103,11 +1103,11 @@ test("archive all archives every non-running visible session and reports skipped
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已批量归档会话</b>",
-        "<b>已归档：</b> 2 个",
-        "<b>已跳过运行中：</b> 1 个",
-        "<b>当前会话：</b> Session Gamma",
-        "<b>当前项目：</b> Project Three"
+        "<b>Batch Archive Results</b>",
+        "<b>Archived: </b> 2 ",
+        "<b>Skipped (running): </b> 1 ",
+        "<b>Session: </b> Session Gamma",
+        "<b>Current project：</b> Project Three"
       ].join("\n")
     );
   } finally {
@@ -1141,7 +1141,7 @@ test("sessions archived and unarchive command expose and restore archived sessio
     };
 
     await (service as any).routeCommand("chat-1", "sessions", "archived");
-    assert.match(sent.at(-1)?.text ?? "", /^已归档会话/u);
+    assert.match(sent.at(-1)?.text ?? "", /^Archived Sessions/u);
     assert.match(sent.at(-1)?.text ?? "", /Session Alpha/u);
     assert.equal(sent.at(-1)?.parseMode, undefined);
 
@@ -1154,9 +1154,9 @@ test("sessions archived and unarchive command expose and restore archived sessio
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已恢复会话</b>",
-        "<b>会话名：</b> Session Alpha",
-        "<b>项目：</b> Project One"
+        "<b>Resumed session</b>",
+        "<b>Session: </b> Session Alpha",
+        "<b>Project: </b> Project One"
       ].join("\n")
     );
   } finally {
@@ -1200,7 +1200,7 @@ test("archive command compensates remote state when local archive persistence fa
 
     assert.deepEqual(archivedThreadIds, ["thread-compensate"]);
     assert.deepEqual(unarchivedThreadIds, ["thread-compensate"]);
-    assert.equal(sent.at(-1), "当前无法归档这个会话，请稍后重试。");
+    assert.equal(sent.at(-1), "Unable to archive this session temporarily. Please try again later.");
 
     (store as any).archiveSession = originalArchiveSession;
   } finally {
@@ -1245,7 +1245,7 @@ test("unarchive command compensates remote state when local unarchive persistenc
 
     assert.deepEqual(unarchivedThreadIds, ["thread-unarchive-compensate"]);
     assert.deepEqual(archivedThreadIds, ["thread-unarchive-compensate"]);
-    assert.equal(sent.at(-1), "当前无法恢复这个会话，请稍后重试。");
+    assert.equal(sent.at(-1), "Unable to resume this session temporarily. Please try again later.");
 
     (store as any).unarchiveSession = originalUnarchiveSession;
   } finally {
@@ -1528,9 +1528,9 @@ test("runtime cards keep command activity on the status message and final answer
     assert.equal(sent.filter((entry) => entry.text.startsWith("Command")).length, 0);
 
     const statusTexts = getMessageTexts(sent, edited, 100);
-    assert.ok(statusTexts.some((text) => /(状态|State): Starting/u.test(text)));
-    assert.ok(statusTexts.some((text) => /(状态|State): Running/u.test(text)));
-    assert.ok(statusTexts.some((text) => /(状态|State): (Completed|已完成)/u.test(text)));
+    assert.ok(statusTexts.some((text) => /(Status|State): Starting/u.test(text)));
+    assert.ok(statusTexts.some((text) => /(Status|State): Running/u.test(text)));
+    assert.ok(statusTexts.some((text) => /(Status|State): (Completed|Done)/u.test(text)));
     assert.ok(statusTexts.some((text) => /pnpm test -&gt; 26\/26 tests passed/u.test(text)));
     assert.equal(statusTexts.some((text) => /Command: /u.test(text)), false);
     assert.equal(statusTexts.some((text) => /Output: /u.test(text)), false);
@@ -1538,7 +1538,7 @@ test("runtime cards keep command activity on the status message and final answer
     assert.ok(
       [...sent, ...edited].some((entry) =>
         entry.messageId === 100
-        && entry.replyMarkup?.inline_keyboard?.flat().some((button: { text: string }) => button.text === "计划清单")
+        && entry.replyMarkup?.inline_keyboard?.flat().some((button: { text: string }) => button.text === "Plan")
       )
     );
 
@@ -1648,7 +1648,7 @@ test("status card removes command toggles and treats old command callbacks as ex
       data: `v1:cmd:expand:${session.sessionId}`
     });
 
-    assert.equal(callbackAnswers.at(-1), "这个按钮已过期，请重新操作。");
+    assert.equal(callbackAnswers.at(-1), "This button has expired. Please try again.");
     assert.equal(edited.length, editCountBeforeCallbacks);
 
     await (service as any).handleCallback({
@@ -1663,7 +1663,7 @@ test("status card removes command toggles and treats old command callbacks as ex
       data: `v1:cmd:collapse:${session.sessionId}`
     });
 
-    assert.equal(callbackAnswers.at(-1), "这个按钮已过期，请重新操作。");
+    assert.equal(callbackAnswers.at(-1), "This button has expired. Please try again.");
     assert.equal(edited.length, editCountBeforeCallbacks);
   } finally {
     await cleanup();
@@ -1738,7 +1738,7 @@ test("completed turns fall back to thread history when task_complete is missing"
     );
     assert.equal(sent.filter((entry) => isRuntimeStatusText(entry.text)).length, 1);
     assert.ok(sent.some((entry) => entry.text.includes("Recovered from thread history.") && entry.parseMode === "HTML"));
-    assert.ok(edited.some((entry) => /(状态|State): (Completed|已完成)/u.test(entry.text)));
+    assert.ok(edited.some((entry) => /(Status|State): (Completed|Done)/u.test(entry.text)));
     assert.equal(store.getSessionById(session.sessionId)?.status, "idle");
     assert.equal((service as any).activeTurn, null);
   } finally {
@@ -1893,8 +1893,8 @@ test("long final answers send one collapsible preview and persist the rendered p
 
     const finalMessages = sent.filter((entry) => entry.parseMode === "HTML" && !isRuntimeStatusText(entry.text));
     assert.equal(finalMessages.length, 1);
-    assert.match(finalMessages[0]?.text ?? "", /已折叠/u);
-    assert.equal(finalMessages[0]?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "展开全文");
+    assert.match(finalMessages[0]?.text ?? "", /Collapsed/u);
+    assert.equal(finalMessages[0]?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Expand");
 
     const views = store.listFinalAnswerViews("1");
     assert.equal(views.length, 1);
@@ -1915,9 +1915,9 @@ test("long final answers send one collapsible preview and persist the rendered p
 
     assert.equal(callbackAnswers.at(-1), undefined);
     assert.equal(edited.at(-1)?.messageId, finalMessages[0]?.messageId);
-    assert.match(edited.at(-1)?.text ?? "", /第 1\/\d+ 页/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "下一页");
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "收起");
+    assert.match(edited.at(-1)?.text ?? "", /Page 1\/\d+/u);
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Next");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "Collapse");
 
     await (service as any).handleCallback({
       id: "callback-final-next",
@@ -1932,8 +1932,8 @@ test("long final answers send one collapsible preview and persist the rendered p
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /第 2\/\d+ 页/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "上一页");
+    assert.match(edited.at(-1)?.text ?? "", /Page 2\/\d+/u);
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Previous");
 
     await (service as any).handleCallback({
       id: "callback-final-close",
@@ -1948,8 +1948,8 @@ test("long final answers send one collapsible preview and persist the rendered p
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /已折叠/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "展开全文");
+    assert.match(edited.at(-1)?.text ?? "", /Collapsed/u);
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Expand");
   } finally {
     await cleanup();
   }
@@ -2013,8 +2013,8 @@ test("persisted final answer callbacks work without an active turn", async () =>
     assert.equal(callbackAnswers.at(-1), undefined);
     assert.equal(edited.at(-1)?.messageId, 1234);
     assert.equal(edited.at(-1)?.text, "Expanded page one");
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "下一页");
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "收起");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Next");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "Collapse");
 
     await (service as any).handleCallback({
       id: "callback-persisted-final-page",
@@ -2030,7 +2030,7 @@ test("persisted final answer callbacks work without an active turn", async () =>
 
     assert.equal(callbackAnswers.at(-1), undefined);
     assert.equal(edited.at(-1)?.text, "<i>第 2/2 页</i>\n\nExpanded page two");
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "上一页");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Previous");
   } finally {
     await cleanup();
   }
@@ -2086,7 +2086,7 @@ test("runtime card edit failures retry the same message instead of sending a rep
 
     assert.equal(sent.length, 2);
     assert.ok(edited.length >= 1);
-    assert.match(activeTurn.statusCard.lastRenderedText, /(状态|State): Running/u);
+    assert.match(activeTurn.statusCard.lastRenderedText, /(Status|State): Running/u);
     (service as any).runtimeSurfaceController.clearRuntimeCardTimer(activeTurn.statusCard);
   } finally {
     await cleanup();
@@ -2120,8 +2120,8 @@ test("startRealTurn sends an initial runtime status card immediately", async () 
 
     assert.equal(sent.length, 1);
     assert.equal(isRuntimeStatusText(sent[0]?.text ?? ""), true);
-    assert.match(sent[0]?.text ?? "", /(状态|State): Starting/u);
-    assert.match(sent[0]?.text ?? "", /\/status \| \/inspect \| \/interrupt/u);
+    assert.match(sent[0]?.text ?? "", /(Status|State): Starting/u);
+    assert.match(sent[0]?.text ?? "", /\/notes \| \/inspect \| \/interrupt/u);
     assert.equal(sent[0]?.parseMode, "HTML");
     assert.deepEqual(sent[0]?.replyMarkup?.inline_keyboard?.[0]?.map((button: { text: string }) => button.text), ["1", "·", "·", "·", "·"]);
     assert.equal((service as any).activeTurn.statusCard.messageId, 800);
@@ -2165,7 +2165,7 @@ test("runtime hub omits optional runtime fields that now live under /status", as
     assert.equal(sent.length, 1);
     assert.match(sent[0]?.text ?? "", /🟢 <b>SESSION #1: Session Alpha<\/b>/u);
     assert.match(sent[0]?.text ?? "", /<i>\(Folder: Project One\)<\/i>/u);
-    assert.match(sent[0]?.text ?? "", /<i>\(状态: Starting\)<\/i>/u);
+    assert.match(sent[0]?.text ?? "", /<i>\(Status: Starting\)<\/i>/u);
     assert.doesNotMatch(sent[0]?.text ?? "", /<b>Model Reasoning<\/b>/u);
     assert.doesNotMatch(sent[0]?.text ?? "", /<b>Plan Mode<\/b>/u);
   } finally {
@@ -2587,7 +2587,7 @@ test("status card keeps commentary progress visible when structured thread statu
     });
 
     const latest = edited.at(-1)?.text ?? "";
-    assert.match(latest, /(状态|State): Blocked/u);
+    assert.match(latest, /(Status|State): Blocked/u);
     assert.match(latest, /先确认 Codex 当前运行阶段，再决定下一步。/u);
   } finally {
     await cleanup();
@@ -2655,8 +2655,8 @@ test("status card expands the current plan inline and keeps only the latest plan
     const collapsed = edited.at(-1) ?? sent.at(-1);
     assert.equal(collapsed?.parseMode, "HTML");
     assert.deepEqual(collapsed?.replyMarkup?.inline_keyboard?.[0]?.map((button: { text: string }) => button.text), ["1", "·", "·", "·", "·"]);
-    assert.equal(collapsed?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "计划清单");
-    assert.doesNotMatch(collapsed?.text ?? "", /<b>当前计划<\/b>/u);
+    assert.equal(collapsed?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Plan");
+    assert.doesNotMatch(collapsed?.text ?? "", /<b>Current Plan<\/b>/u);
     assert.doesNotMatch(collapsed?.text ?? "", /<b>Current Plan:<\/b>/u);
 
     await withMockedNow("2026-03-10T10:00:07.000Z", async () => {
@@ -2694,11 +2694,11 @@ test("status card expands the current plan inline and keeps only the latest plan
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>\[计划详情\]<\/b>/u);
-    assert.match(edited.at(-1)?.text ?? "", /1\. <b>待处理<\/b> · Collect protocol evidence/u);
-    assert.match(edited.at(-1)?.text ?? "", /2\. <b>待处理<\/b> · Wire inspect renderer/u);
-    assert.ok((edited.at(-1)?.text ?? "").indexOf("<b>[Runtime Preview]</b>") < (edited.at(-1)?.text ?? "").indexOf("<b>[计划详情]</b>"));
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "收起计划清单");
+    assert.match(edited.at(-1)?.text ?? "", /<b>\[PlanInspect\]<\/b>/u);
+    assert.match(edited.at(-1)?.text ?? "", /1\. <b>Pending<\/b> · Collect protocol evidence/u);
+    assert.match(edited.at(-1)?.text ?? "", /2\. <b>Pending<\/b> · Wire inspect renderer/u);
+    assert.ok((edited.at(-1)?.text ?? "").indexOf("<b>[Runtime Preview]</b>") < (edited.at(-1)?.text ?? "").indexOf("<b>[PlanInspect]</b>"));
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Collapse Plan");
 
     await withMockedNow("2026-03-10T10:00:11.000Z", async () => {
       await (service as any).handleAppServerNotification("turn/plan/updated", {
@@ -2711,9 +2711,9 @@ test("status card expands the current plan inline and keeps only the latest plan
       });
     });
 
-    assert.match(edited.at(-1)?.text ?? "", /1\. <b>已完成<\/b> · Collect protocol evidence/u);
-    assert.match(edited.at(-1)?.text ?? "", /2\. <b>进行中<\/b> · Wire inspect renderer/u);
-    assert.doesNotMatch(edited.at(-1)?.text ?? "", /<b>待处理<\/b> · Collect protocol evidence/u);
+    assert.match(edited.at(-1)?.text ?? "", /1\. <b>Done<\/b> · Collect protocol evidence/u);
+    assert.match(edited.at(-1)?.text ?? "", /2\. <b>In Progress<\/b> · Wire inspect renderer/u);
+    assert.doesNotMatch(edited.at(-1)?.text ?? "", /<b>Pending<\/b> · Collect protocol evidence/u);
 
     await withMockedNow("2026-03-10T10:00:14.000Z", async () => {
       await (service as any).handleCallback({
@@ -2730,8 +2730,8 @@ test("status card expands the current plan inline and keeps only the latest plan
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.doesNotMatch(edited.at(-1)?.text ?? "", /<b>计划清单:<\/b>/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "计划清单");
+    assert.doesNotMatch(edited.at(-1)?.text ?? "", /<b>Plan:<\/b>/u);
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Plan");
   } finally {
     await cleanup();
   }
@@ -2863,13 +2863,13 @@ test("completed plan-mode turns send a plan result message with implementation a
     });
 
     assert.equal(
-      sent.some((entry) => entry.text.includes("本次操作已完成，但没有可返回的最终答复。")),
+      sent.some((entry) => entry.text.includes("This operation completed, but no final answer was returned.")),
       false
     );
     const planMessage = sent.at(-1);
     assert.ok(planMessage);
     assert.match(planMessage?.text ?? "", /Telegram 命令体验优化（轻量一周版）/u);
-    assert.equal(planMessage?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "实施这个计划");
+    assert.equal(planMessage?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Implement Plan");
     assert.equal(planMessage?.replyMarkup?.inline_keyboard?.[0]?.length, 1);
   } finally {
     await cleanup();
@@ -2932,7 +2932,7 @@ test("completed turns keep the turn's original plan mode after /plan is toggled 
     const planMessage = nonRuntimeMessages.at(-1);
     assert.ok(planMessage);
     assert.match(planMessage?.text ?? "", /Sticky Plan/u);
-    assert.equal(planMessage?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "实施这个计划");
+    assert.equal(planMessage?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Implement Plan");
   } finally {
     await cleanup();
   }
@@ -3071,7 +3071,7 @@ test("plan result implement action switches off plan mode and starts implementat
 
     const planMessage = [...sent].reverse().find((entry) => !isRuntimeStatusText(entry.text));
     assert.ok(planMessage);
-    assert.equal(planMessage?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "实施这个计划");
+    assert.equal(planMessage?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Implement Plan");
     assert.equal(planMessage?.options?.replyMarkup?.inline_keyboard?.[0]?.length, 1);
 
     await (service as any).handleCallback({
@@ -3305,7 +3305,7 @@ test("status card shows running subagents behind an agent button and expands the
     });
 
     const collapsed = edited.at(-1) ?? sent.at(-1);
-    assert.equal(collapsed?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agent：1 个运行中");
+    assert.equal(collapsed?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agents: 1 running");
 
     await withMockedNow("2026-03-10T11:00:03.000Z", async () => {
       await (service as any).handleCallback({
@@ -3322,9 +3322,9 @@ test("status card shows running subagents behind an agent button and expands the
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>\[协作 Agent\]<\/b>/u);
+    assert.match(edited.at(-1)?.text ?? "", /<b>\[Collab Agents\]<\/b>/u);
     assert.match(edited.at(-1)?.text ?? "", /Booting/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "收起 Agent");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Hide Agents");
 
     await withMockedNow("2026-03-10T11:00:05.000Z", async () => {
       await (service as any).handleAppServerNotification("thread/started", {
@@ -3339,7 +3339,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 等待初始化 · Booting`, "u")
+      /<b>Protocol backed agent nickname repeated beyond l…<\/b> · Pending Init · Booting/u
     );
     assert.equal((edited.at(-1)?.text ?? "").includes(longNickname), false);
 
@@ -3364,7 +3364,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 运行中 · Comparing Telegram flow with the shipped callbacks\\.`, "u")
+      new RegExp(`<b>${truncatedNickname}<\\/b> · Running · Comparing Telegram flow with the shipped callbacks\\.`, "u")
     );
 
     await withMockedNow("2026-03-10T11:00:11.500Z", async () => {
@@ -3381,7 +3381,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 运行中 · Comparing Telegram flow with the shipped callbacks\\.`, "u")
+      new RegExp(`<b>${truncatedNickname}<\\/b> · Running · Comparing Telegram flow with the shipped callbacks\\.`, "u")
     );
 
     const editCountBeforeCommandOutput = edited.length;
@@ -3397,7 +3397,7 @@ test("status card shows running subagents behind an agent button and expands the
     assert.equal(edited.length, editCountBeforeCommandOutput);
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 运行中 · Comparing Telegram flow with the shipped callbacks\\.`, "u")
+      new RegExp(`<b>${truncatedNickname}<\\/b> · Running · Comparing Telegram flow with the shipped callbacks\\.`, "u")
     );
 
     await withMockedNow("2026-03-10T11:00:15.000Z", async () => {
@@ -3412,7 +3412,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 运行中 · Waiting for approval`, "u")
+      new RegExp(`<b>${truncatedNickname}<\\/b> · Running · Waiting for approval`, "u")
     );
 
     await withMockedNow("2026-03-10T11:00:16.000Z", async () => {
@@ -3432,7 +3432,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.match(
       edited.at(-1)?.text ?? "",
-      new RegExp(`<b>${truncatedNickname}<\\/b> · 运行中 · Comparing Telegram flow with the shipped callbacks\\.`, "u")
+      new RegExp(`<b>${truncatedNickname}<\\/b> · Running · Comparing Telegram flow with the shipped callbacks\\.`, "u")
     );
 
     await withMockedNow("2026-03-10T11:00:21.000Z", async () => {
@@ -3451,7 +3451,7 @@ test("status card shows running subagents behind an agent button and expands the
 
     assert.equal(callbackAnswers.at(-1), undefined);
     assert.doesNotMatch(edited.at(-1)?.text ?? "", /<b>Agents:<\/b>/u);
-    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agent：1 个运行中");
+    assert.equal(edited.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agents: 1 running");
   } finally {
     await cleanup();
   }
@@ -3533,7 +3533,7 @@ test("status card replays cached subagent identity when the thread identity arri
       });
     });
 
-    assert.equal((edited.at(-1) ?? sent.at(-1))?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agent：1 个运行中");
+    assert.equal((edited.at(-1) ?? sent.at(-1))?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agents: 1 running");
 
     await withMockedNow("2026-03-10T11:12:04.000Z", async () => {
       await (service as any).handleCallback({
@@ -3550,7 +3550,7 @@ test("status card replays cached subagent identity when the thread identity arri
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>Gauss<\/b> · 等待初始化 · Booting/u);
+    assert.match(edited.at(-1)?.text ?? "", /<b>Gauss<\/b> · Pending Init · Booting/u);
     assert.doesNotMatch(edited.at(-1)?.text ?? "", /agent-early/u);
   } finally {
     await cleanup();
@@ -3655,7 +3655,7 @@ test("status card backfills missing subagent identity from thread read once per 
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>Euler<\/b> · 等待初始化 · Booting/u);
+    assert.match(edited.at(-1)?.text ?? "", /<b>Euler<\/b> · Pending Init · Booting/u);
 
     await withMockedNow("2026-03-10T11:13:04.000Z", async () => {
       await (service as any).handleAppServerNotification("thread/status/changed", {
@@ -3777,7 +3777,7 @@ test("status card backfills title-only subagent identity to nickname", async () 
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>Euler<\/b> · 等待初始化 · Booting/u);
+    assert.match(edited.at(-1)?.text ?? "", /<b>Euler<\/b> · Pending Init · Booting/u);
     assert.doesNotMatch(edited.at(-1)?.text ?? "", /Delayed Title/u);
   } finally {
     await cleanup();
@@ -3891,7 +3891,7 @@ test("status card ignores stale thread read identity after newer notification", 
 
     const activeTurn = (service as any).activeTurn;
     await (service as any).runtimeSurfaceController.flushRuntimeCardRender(activeTurn, activeTurn.statusCard);
-    assert.equal((edited.at(-1) ?? sent.at(-1))?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agent：1 个运行中");
+    assert.equal((edited.at(-1) ?? sent.at(-1))?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Agents: 1 running");
 
     const inspect = activeTurn.tracker.getInspectSnapshot();
     assert.equal(inspect.agentSnapshot[0]?.label, "Noether");
@@ -4012,7 +4012,7 @@ test("status card keeps the fallback subagent label when thread read cannot reso
     });
 
     assert.equal(callbackAnswers.at(-1), undefined);
-    assert.match(edited.at(-1)?.text ?? "", /<b>agent-llback<\/b> · 等待初始化 · Booting/u);
+    assert.match(edited.at(-1)?.text ?? "", /<b>agent-llback<\/b> · Pending Init · Booting/u);
 
     await withMockedNow("2026-03-10T11:14:04.000Z", async () => {
       await (service as any).handleAppServerNotification("thread/status/changed", {
@@ -4198,7 +4198,7 @@ test("runtime errors create a separate error card without polluting the status c
       ...sent.filter((entry) => isRuntimeStatusText(entry.text)).map((entry) => entry.text),
       ...edited.map((entry) => entry.text)
     ];
-    assert.ok(allStatusTexts.some((text) => /(状态|State): (Failed|失败)/u.test(text)));
+    assert.ok(allStatusTexts.some((text) => /(Status|State): (Failed|Failed)/u.test(text)));
     assert.equal(allStatusTexts.some((text) => /tool crashed/u.test(text)), false);
 
     const errorTexts = getMessageTexts(sent, edited, 301);
@@ -4275,7 +4275,7 @@ test("successful completion clears stale runtime error cards", async () => {
       ...sent.filter((entry) => isRuntimeStatusText(entry.text)).map((entry) => entry.text),
       ...edited.map((entry) => entry.text)
     ];
-    assert.ok(statusTexts.some((text) => /(状态|State): (Completed|已完成)/u.test(text)));
+    assert.ok(statusTexts.some((text) => /(Status|State): (Completed|Done)/u.test(text)));
   } finally {
     await cleanup();
   }
@@ -4325,7 +4325,7 @@ test("runtime card rate limits keep the same message and retry later without rep
     assert.equal(sent.length, 1);
     assert.equal(edited.length, 1);
     assert.equal(activeTurn.statusCard.messageId, 700);
-    assert.match(activeTurn.statusCard.pendingText ?? "", /(状态|State): Running/u);
+    assert.match(activeTurn.statusCard.pendingText ?? "", /(Status|State): Running/u);
 
     await withMockedNow("2026-03-10T10:00:10.000Z", async () => {
       await (service as any).handleAppServerNotification("item/started", {
@@ -4344,7 +4344,7 @@ test("runtime card rate limits keep the same message and retry later without rep
 
     assert.equal(sent.length, 1);
     assert.equal(edited.length, 2);
-    assert.match(activeTurn.statusCard.lastRenderedText, /(状态|State): Running/u);
+    assert.match(activeTurn.statusCard.lastRenderedText, /(Status|State): Running/u);
     assert.doesNotMatch(activeTurn.statusCard.lastRenderedText, /Command: \$ pnpm test/u);
     (service as any).runtimeSurfaceController.clearRuntimeCardTimer(activeTurn.statusCard);
   } finally {
@@ -4370,7 +4370,7 @@ test("inspect returns an honest fallback when the active session has no activity
     await (service as any).routeCommand("chat-1", "inspect", "");
 
     assert.equal(sent.length, 1);
-    assert.match(sent[0] ?? "", /没有可用的活动详情/u);
+    assert.match(sent[0] ?? "", /No active inspect available/u);
   } finally {
     await cleanup();
   }
@@ -4542,8 +4542,8 @@ test("inspect falls back to thread history for completed sessions without a live
     assert.equal(readCalls, 1);
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /^<b>当前任务详情<\/b>/u);
-    assert.match(sent[0]?.text ?? "", /最近一次执行的历史记录/u);
+    assert.match(sent[0]?.text ?? "", /^<b>Current Task Inspect<\/b>/u);
+    assert.match(sent[0]?.text ?? "", /most recent execution history/u);
     assert.match(sent[0]?.text ?? "", /pnpm test/u);
     assert.match(sent[0]?.text ?? "", /26\/26 tests passed/u);
     assert.match(sent[0]?.text ?? "", /src\/service\.ts/u);
@@ -4635,7 +4635,7 @@ test("inspect prefers thread history when cached completed activity is too thin"
 
     assert.equal(readCalls, 1);
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /最近一次执行的历史记录/u);
+    assert.match(sent[0]?.text ?? "", /most recent execution history/u);
     assert.match(sent[0]?.text ?? "", /26\/26 tests passed/u);
   } finally {
     await cleanup();
@@ -4687,7 +4687,7 @@ test("inspect refuses to show a different turn when thread history is missing th
     await (service as any).routeCommand("chat-1", "inspect", "");
 
     assert.equal(sent.length, 1);
-    assert.match(sent[0] ?? "", /没有可用的活动详情/u);
+    assert.match(sent[0] ?? "", /No active inspect available/u);
     assert.doesNotMatch(sent[0] ?? "", /rm -rf nope/u);
     assert.ok(warn.some((entry) => entry.message === "inspect history turn missing"));
   } finally {
@@ -4761,8 +4761,8 @@ test("inspect falls back to the thin live snapshot when history misses the reque
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /^<b>当前任务详情<\/b>/u);
-    assert.doesNotMatch(sent[0]?.text ?? "", /最近一次执行的历史记录/u);
+    assert.match(sent[0]?.text ?? "", /^<b>Current Task Inspect<\/b>/u);
+    assert.doesNotMatch(sent[0]?.text ?? "", /most recent execution history/u);
     assert.doesNotMatch(sent[0]?.text ?? "", /wrong turn output/u);
     assert.ok(warn.some((entry) => entry.message === "inspect history turn missing"));
   } finally {
@@ -4805,9 +4805,9 @@ test("inspect falls back to plain text when Telegram rejects the HTML message", 
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.parseMode, undefined);
-    assert.match(sent[0]?.text ?? "", /^当前任务详情/u);
+    assert.match(sent[0]?.text ?? "", /^Current Task Inspect/u);
     assert.doesNotMatch(sent[0]?.text ?? "", /<b>/u);
-    assert.match(sent[0]?.text ?? "", /最近命令/u);
+    assert.match(sent[0]?.text ?? "", /Recent Commands/u);
   } finally {
     await cleanup();
   }
@@ -4835,17 +4835,17 @@ test("where command returns the active session with bridge and Codex identifiers
     assert.equal(
       sent[0]?.text,
       [
-        "<b>当前会话</b>",
-        "<b>会话名：</b> Session Alpha",
-        "<b>项目：</b> Project One",
-        "<b>路径：</b> /tmp/project-one",
-        "<b>状态：</b> 空闲",
-        "<b>模型配置：</b> 默认模型 + 默认",
-        "<b>模型生效：</b> 默认模型 + 默认",
+        "<b>Current Session</b>",
+        "<b>Session: </b> Session Alpha",
+        "<b>Project: </b> Project One",
+        "<b>Path: </b> /tmp/project-one",
+        "<b>Status: </b> Idle",
+        "<b>Model Config: </b> Default model + Default",
+        "<b>Model Effective: </b> Default model + Default",
         "<b>plan mode:</b> off",
-        `<b>Bridge 会话 ID：</b> ${session.sessionId}`,
-        "<b>Codex 线程 ID：</b> 尚未创建（首次发送任务后生成）",
-        "<b>最近 Turn ID：</b> 暂无"
+        `<b>Bridge Sessions ID：</b> ${session.sessionId}`,
+        "<b>Codex Thread ID: </b> Not yet created (Generated after first task）",
+        "<b>Last Turn ID: </b> None"
       ].join("\n")
     );
   } finally {
@@ -4881,18 +4881,18 @@ test("where command includes the current Codex thread and latest turn identifier
     assert.equal(
       sent[0]?.text,
       [
-        "<b>当前会话</b>",
-        "<b>会话名：</b> Session Alpha",
-        "<b>项目：</b> Project One",
-        "<b>路径：</b> /tmp/project-one",
-        "<b>状态：</b> 空闲",
-        "<b>模型配置：</b> 默认模型 + 默认",
-        "<b>模型生效：</b> 默认模型 + 默认",
+        "<b>Current Session</b>",
+        "<b>Session: </b> Session Alpha",
+        "<b>Project: </b> Project One",
+        "<b>Path: </b> /tmp/project-one",
+        "<b>Status: </b> Idle",
+        "<b>Model Config: </b> Default model + Default",
+        "<b>Model Effective: </b> Default model + Default",
         "<b>plan mode:</b> on",
-        `<b>Bridge 会话 ID：</b> ${session.sessionId}`,
-        "<b>Codex 线程 ID：</b> thread-where",
-        "<b>最近 Turn ID：</b> turn-where",
-        "<b>上次结果：</b> 上次已完成"
+        `<b>Bridge Sessions ID：</b> ${session.sessionId}`,
+        "<b>Codex Thread ID: </b> thread-where",
+        "<b>Last Turn ID: </b> turn-where",
+        "<b>Last Result: </b> Last Done"
       ].join("\n")
     );
   } finally {
@@ -4917,12 +4917,12 @@ test("plan command toggles the active session mode while idle", async () => {
     await (service as any).routeCommand("1", "plan", "");
     assert.equal(store.getSessionById(session.sessionId)?.planMode, true);
     assert.equal(store.getSessionById(session.sessionId)?.needsDefaultCollaborationModeReset, false);
-    assert.equal(sent.at(-1)?.text, "已为会话「Project One」开启 Plan mode。下次任务开始时生效。");
+    assert.equal(sent.at(-1)?.text, "For session \"Project One\" enabled plan mode. Changes take effect on the next task.");
 
     await (service as any).routeCommand("1", "plan", "");
     assert.equal(store.getSessionById(session.sessionId)?.planMode, false);
     assert.equal(store.getSessionById(session.sessionId)?.needsDefaultCollaborationModeReset, true);
-    assert.equal(sent.at(-1)?.text, "已为会话「Project One」关闭 Plan mode。下次任务开始时生效。");
+    assert.equal(sent.at(-1)?.text, "For session \"Project One\" Close plan mode. Changes take effect on the next task.");
   } finally {
     await cleanup();
   }
@@ -4946,7 +4946,7 @@ test("plan command toggles the next-turn mode without affecting a running turn",
     await (service as any).routeCommand("1", "plan", "");
     assert.equal(store.getSessionById(session.sessionId)?.planMode, true);
     assert.equal(store.getSessionById(session.sessionId)?.needsDefaultCollaborationModeReset, false);
-    assert.equal(sent.at(-1)?.text, "已为会话「Project One」开启 Plan mode。当前任务不受影响，下次任务开始时生效。");
+    assert.equal(sent.at(-1)?.text, "For session \"Project One\" enabled plan mode. Current task is not affected. Changes take effect on the next task.");
   } finally {
     await cleanup();
   }
@@ -5091,12 +5091,12 @@ test("status command renders structured fields with Telegram HTML", async () => 
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /^<b>服务状态<\/b>/u);
+    assert.match(sent[0]?.text ?? "", /^<b>Service Status<\/b>/u);
     assert.match(
       sent[0]?.text ?? "",
-      /<b>当前会话：<\/b> Project One \/ Project One \/ 空闲 \/ 配置 默认模型 \+ 默认 \/ 生效 默认模型 \+ 默认/u
+      /<b>Session: <\/b> Project One \/ Project One \/ Idle \/ Configured Default model \+ Default \/ Effective Default model \+ Default/u
     );
-    assert.match(sent[0]?.text ?? "", /<b>最近检查：<\/b> 2026-03-10T10:00:00\.000Z/u);
+    assert.match(sent[0]?.text ?? "", /<b>Last Check: <\/b> 2026-03-10T10:00:00\.000Z/u);
     assert.equal(store.getActiveSession("chat-1")?.sessionId, session.sessionId);
   } finally {
     await cleanup();
@@ -5184,11 +5184,11 @@ test("status command appends live runtime details for the active running session
 
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /^<b>服务状态<\/b>/u);
-    assert.match(sent[0]?.text ?? "", /<b>运行状态<\/b>/u);
-    assert.match(sent[0]?.text ?? "", /<b>状态<\/b> · Running/u);
-    assert.match(sent[0]?.text ?? "", /<b>进度<\/b> · Running focused runtime checks\./u);
-    assert.doesNotMatch(sent[0]?.text ?? "", /使用 \/inspect 查看完整详情/u);
+    assert.match(sent[0]?.text ?? "", /^<b>Service Status<\/b>/u);
+    assert.match(sent[0]?.text ?? "", /<b>Service Status<\/b>/u);
+    assert.match(sent[0]?.text ?? "", /<b>Status<\/b> · Running/u);
+    assert.match(sent[0]?.text ?? "", /<b>Progress<\/b> · Running focused runtime checks\./u);
+    assert.doesNotMatch(sent[0]?.text ?? "", /Use \/inspect for full details/u);
     assert.equal(store.getActiveSession("chat-1")?.sessionId, session.sessionId);
   } finally {
     await cleanup();
@@ -5213,7 +5213,7 @@ test("hub command reports when no sessions are running", async () => {
 
     await (service as any).routeCommand("chat-1", "hub", "");
 
-    assert.deepEqual(sent, ["当前没有运行中的会话。"]);
+    assert.deepEqual(sent, ["No running sessions."]);
   } finally {
     await cleanup();
   }
@@ -5246,19 +5246,19 @@ test("structured project and session replies use Telegram HTML parse mode", asyn
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已切换会话</b>",
-        "<b>会话名：</b> Project &lt;Two&gt;",
-        "<b>项目：</b> Project &lt;Two&gt;"
+        "<b>Switched to session</b>",
+        "<b>Session: </b> Project &lt;Two&gt;",
+        "<b>Project: </b> Project &lt;Two&gt;"
       ].join("\n")
     );
 
     await (service as any).routeCommand("chat-1", "rename", "Session <Bravo>");
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.equal(sent.at(-1)?.text, "<b>当前会话已重命名为：</b> Session &lt;Bravo&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>Current session renamed to: </b> Session &lt;Bravo&gt;");
 
     await (service as any).routeCommand("chat-1", "pin", "");
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.equal(sent.at(-1)?.text, "<b>已收藏项目：</b> Project &lt;Two&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>StarredProject：</b> Project &lt;Two&gt;");
 
     assert.equal(store.getActiveSession("chat-1")?.sessionId, secondSession.sessionId);
   } finally {
@@ -5313,9 +5313,9 @@ test("resume command renders selectable session buttons", async () => {
     await (service as any).routeCommand("chat-1", "resume", "");
 
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.match(sent.at(-1)?.text ?? "", /可恢复的 Codex 会话/u);
+    assert.match(sent.at(-1)?.text ?? "", /Resumable Codex sessions/u);
     assert.deepEqual(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.map((button: { text: string }) => button.text), ["1", "2"]);
-    assert.deepEqual(sent.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.map((button: { text: string }) => button.text), ["下一页"]);
+    assert.deepEqual(sent.at(-1)?.replyMarkup?.inline_keyboard?.[1]?.map((button: { text: string }) => button.text), ["Next"]);
   } finally {
     await cleanup();
   }
@@ -5389,9 +5389,9 @@ test("resume command imports a Codex thread as the active bridge session", async
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已恢复 Codex 会话</b>",
-        "<b>会话名：</b> Resume &lt;One&gt;",
-        "<b>项目：</b> project-one"
+        "<b>Resumed Codex session</b>",
+        "<b>Session: </b> Resume &lt;One&gt;",
+        "<b>Project: </b> project-one"
       ].join("\n")
     );
   } finally {
@@ -5428,9 +5428,9 @@ test("use command can switch away from a running session so another session beco
     assert.equal(
       sent.at(-1)?.text,
       [
-        "<b>已切换会话</b>",
-        "<b>会话名：</b> Project Idle",
-        "<b>项目：</b> Project Idle"
+        "<b>Switched to session</b>",
+        "<b>Session: </b> Project Idle",
+        "<b>Project: </b> Project Idle"
       ].join("\n")
     );
     assert.equal(store.getActiveSession("chat-1")?.sessionId, idleSession.sessionId);
@@ -5487,14 +5487,14 @@ test("use command leaves the existing runtime hub in place when another session 
     const idleSessionIndex = store.listSessions("chat-1").findIndex((entry) => entry.sessionId === idleSession.sessionId) + 1;
     await (service as any).routeCommand("chat-1", "use", `${idleSessionIndex}`);
 
-    assert.equal(sent[1]?.text, "Project Idle / Project Idle\n空闲 · 配置 默认模型 + 默认 / 生效 默认模型 + 默认");
+    assert.equal(sent[1]?.text, "Project Idle / Project Idle\nIdle · configured Default model + Default / effective Default model + Default");
     assert.equal(sent[1]?.parseMode, "HTML");
     assert.equal(
       sent[2]?.text,
       [
-        "<b>已切换会话</b>",
-        "<b>会话名：</b> Project Idle",
-        "<b>项目：</b> Project Idle"
+        "<b>Switched to session</b>",
+        "<b>Session: </b> Project Idle",
+        "<b>Project: </b> Project Idle"
       ].join("\n")
     );
     assert.equal(sent[2]?.parseMode, "HTML");
@@ -5556,14 +5556,14 @@ test("use command does not reanchor a background running session after it become
     const runningSessionIndex = store.listSessions("chat-1").findIndex((entry) => entry.sessionId === runningSession.sessionId) + 1;
     await (service as any).routeCommand("chat-1", "use", `${runningSessionIndex}`);
 
-    assert.equal(sent[1]?.text, "Project One / Project One\n执行中 · 配置 默认模型 + 默认 / 生效 默认模型 + 默认");
+    assert.equal(sent[1]?.text, "Project One / Project One\nRunning · configured Default model + Default / effective Default model + Default");
     assert.equal(sent[1]?.parseMode, "HTML");
     assert.equal(
       sent[2]?.text,
       [
-        "<b>已切换会话</b>",
-        "<b>会话名：</b> Project One",
-        "<b>项目：</b> Project One"
+        "<b>Switched to session</b>",
+        "<b>Session: </b> Project One",
+        "<b>Project: </b> Project One"
       ].join("\n")
     );
     assert.equal(sent[2]?.parseMode, "HTML");
@@ -5626,11 +5626,11 @@ test("status and inspect replies stay at the bottom without an automatic hub rea
 
     await (service as any).routeCommand("chat-1", "status", "");
     assert.equal(sent.length, 2);
-    assert.match(sent[1]?.text ?? "", /^<b>服务状态<\/b>/u);
+    assert.match(sent[1]?.text ?? "", /^<b>Service Status<\/b>/u);
 
     await (service as any).routeCommand("chat-1", "inspect", "");
     assert.equal(sent.length, 3);
-    assert.match(sent[2]?.text ?? "", /^<b>当前任务详情<\/b>|^<b>任务详情<\/b>|^<b>Inspect<\/b>/u);
+    assert.match(sent[2]?.text ?? "", /^<b>Current Task Inspect<\/b>|^<b>任务详情<\/b>|^<b>Inspect<\/b>/u);
     assert.deepEqual(deleted, []);
   } finally {
     await cleanup();
@@ -5795,17 +5795,17 @@ test("rename, pin, and plan replies leave the runtime hub where it is", async ()
     const renameSurfaceMessageId = sent.at(-1)?.messageId;
     assert.ok(renameSurfaceMessageId);
     await (service as any).beginProjectRename("chat-1", renameSurfaceMessageId!, session.sessionId);
-    assert.equal(edited.at(-1)?.text, "请输入新的项目别名。\n发送 /cancel 取消。");
+    assert.equal(edited.at(-1)?.text, "Enter a new project alias.\nSend /cancel to cancel.");
     await (service as any).handleRenameInput("chat-1", "Alias <One>");
-    assert.equal(sent.at(-1)?.text, "<b>当前项目别名已更新为：</b> Alias &lt;One&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>Current project alias updated to: </b> Alias &lt;One&gt;");
     assert.deepEqual(deleted, [renameSurfaceMessageId!]);
 
     await (service as any).routeCommand("chat-1", "pin", "");
-    assert.equal(sent.at(-1)?.text, "<b>已收藏项目：</b> Alias &lt;One&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>StarredProject：</b> Alias &lt;One&gt;");
     assert.deepEqual(deleted, [renameSurfaceMessageId!]);
 
     await (service as any).routeCommand("chat-1", "plan", "");
-    assert.equal(sent.at(-1)?.text, "已为会话「Project One」开启 Plan mode。当前任务不受影响，下次任务开始时生效。");
+    assert.equal(sent.at(-1)?.text, "For session \"Project One\" enabled plan mode. Current task is not affected. Changes take effect on the next task.");
     assert.deepEqual(deleted, [renameSurfaceMessageId!]);
     assert.equal((service as any).activeTurn?.statusCard.messageId, initialStatusMessageId);
   } finally {
@@ -5846,11 +5846,11 @@ test("manual path confirmation accepts readable directories and preserves inline
     await (service as any).handleManualPathInput("chat-1", projectPath);
 
     assert.equal(edited.at(-1)?.messageId, sent[0]?.messageId);
-    assert.equal(edited.at(-1)?.text, "请发送要开始会话的目录路径，例如：/home/ubuntu/Repo/openclaw\n发送 /cancel 返回项目列表。");
+    assert.equal(edited.at(-1)?.text, "Please send the directory path to start the session, e.g.: /home/ubuntu/Repo/openclaw\nSend /cancel to go back to projects.");
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.match(sent.at(-1)?.text ?? "", /<b>项目：<\/b> manual-project/u);
-    assert.match(sent.at(-1)?.text ?? "", /<b>路径：<\/b> /u);
-    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "确认新建会话");
+    assert.match(sent.at(-1)?.text ?? "", /<b>Project: <\/b> manual-project/u);
+    assert.match(sent.at(-1)?.text ?? "", /<b>Path: <\/b> /u);
+    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Confirm new session");
     assert.deepEqual(deleted, [sent[0]!.messageId]);
   } finally {
     await cleanup();
@@ -5886,7 +5886,7 @@ test("manual path flow replaces stale picker cards when edits fail", async () =>
     await (service as any).showProjectPicker("chat-1");
     const pickerMessageId = sent[0]!.messageId;
     await (service as any).enterManualPathMode("chat-1", pickerMessageId);
-    assert.equal(sent[1]?.text, "请发送要开始会话的目录路径，例如：/home/ubuntu/Repo/openclaw\n发送 /cancel 返回项目列表。");
+    assert.equal(sent[1]?.text, "Please send the directory path to start the session, e.g.: /home/ubuntu/Repo/openclaw\nSend /cancel to go back to projects.");
     assert.deepEqual(deleted, [pickerMessageId]);
 
     await (service as any).handleManualPathInput("chat-1", projectPath);
@@ -5902,7 +5902,7 @@ test("manual path flow replaces stale picker cards when edits fail", async () =>
 
     assert.deepEqual(deleted, [pickerMessageId, sent[1]!.messageId, sent[2]!.messageId]);
     assert.equal(sent[3]?.parseMode, "HTML");
-    assert.match(sent[3]?.text ?? "", /<b>已新建会话<\/b>/u);
+    assert.match(sent[3]?.text ?? "", /<b>Session Created<\/b>/u);
     assert.match(sent[3]?.text ?? "", /manual-fallback-project/u);
     assert.equal(store.getActiveSession("chat-1")?.projectPath, projectPath);
   } finally {
@@ -5937,11 +5937,11 @@ test("legacy scan-more callback returns the deprecation surface and can return t
     const pickerMessageId = sent[0]!.messageId;
 
     await (service as any).handleScanMore("chat-1", pickerMessageId);
-    assert.equal(sent[1]?.text, "这个入口已下线。请使用浏览目录或手动输入路径。");
+    assert.equal(sent[1]?.text, "This entry is offline. Use Browse or enter a path.");
     assert.deepEqual(deleted, [pickerMessageId]);
 
     await (service as any).returnToProjectPicker("chat-1", sent[1]!.messageId);
-    assert.match(sent[2]?.text ?? "", /选择要新建会话的项目/u);
+    assert.match(sent[2]?.text ?? "", /Select a project for a new session/u);
     assert.deepEqual(deleted, [pickerMessageId, sent[1]!.messageId]);
   } finally {
     await cleanup();
@@ -5972,22 +5972,22 @@ test("rename command can set and clear the current project alias", async () => {
 
     await (service as any).routeCommand("chat-1", "rename", "");
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "重命名会话");
-    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "设置项目别名");
+    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Rename Session");
+    assert.equal(sent.at(-1)?.replyMarkup?.inline_keyboard?.[0]?.[1]?.text, "Set Project Alias");
 
     await (service as any).beginProjectRename("chat-1", sent[0]!.messageId, session.sessionId);
-    assert.equal(edited.at(-1)?.text, "请输入新的项目别名。\n发送 /cancel 取消。");
+    assert.equal(edited.at(-1)?.text, "Enter a new project alias.\nSend /cancel to cancel.");
     await (service as any).handleRenameInput("chat-1", "Alias <One>");
     assert.equal(sent.at(-1)?.parseMode, "HTML");
-    assert.equal(sent.at(-1)?.text, "<b>当前项目别名已更新为：</b> Alias &lt;One&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>Current project alias updated to: </b> Alias &lt;One&gt;");
     assert.equal(store.getActiveSession("chat-1")?.projectAlias, "Alias <One>");
 
     await (service as any).routeCommand("chat-1", "pin", "");
-    assert.equal(sent.at(-1)?.text, "<b>已收藏项目：</b> Alias &lt;One&gt;");
+    assert.equal(sent.at(-1)?.text, "<b>StarredProject：</b> Alias &lt;One&gt;");
 
     await (service as any).routeCommand("chat-1", "rename", "");
     await (service as any).clearProjectAlias("chat-1", sent.at(-1)!.messageId, session.sessionId);
-    assert.equal(sent.at(-1)?.text, "<b>已清除项目别名：</b> Project One");
+    assert.equal(sent.at(-1)?.text, "<b>Cleared project alias: </b> Project One");
     assert.equal(store.getActiveSession("chat-1")?.projectAlias, null);
   } finally {
     await cleanup();
@@ -6010,7 +6010,7 @@ test("new command still opens the picker while the active session is running", a
     };
 
     await (service as any).routeCommand("chat-1", "new", "");
-    assert.match(sent.at(-1)?.text ?? "", /选择要新建会话的项目/u);
+    assert.match(sent.at(-1)?.text ?? "", /Select a project for a new session/u);
   } finally {
     await cleanup();
   }
@@ -6050,8 +6050,8 @@ test("repeated new command deletes the older picker and sends a fresh picker", a
     await (service as any).routeCommand("chat-1", "new", "");
 
     assert.equal(sent.length, 2);
-    assert.match(sent[0]?.text ?? "", /选择要新建会话的项目/u);
-    assert.match(sent[1]?.text ?? "", /选择要新建会话的项目/u);
+    assert.match(sent[0]?.text ?? "", /Select a project for a new session/u);
+    assert.match(sent[1]?.text ?? "", /Select a project for a new session/u);
     assert.deepEqual(deleted, [firstPickerMessageId]);
   } finally {
     await cleanup();
@@ -6148,19 +6148,19 @@ test("inspect renders structured activity details while running and after comple
     await (service as any).routeCommand("chat-1", "inspect", "");
     const runningInspect = getLatestNonStatusMessage(sent);
     assert.equal(runningInspect?.parseMode, "HTML");
-    assert.match(runningInspect?.text ?? "", /<b>当前任务详情<\/b>/u);
-    assert.match(runningInspect?.text ?? "", /<b>会话：<\/b> Project One/u);
-    assert.doesNotMatch(runningInspect?.text ?? "", /<b>项目：<\/b> Project One/u);
-    assert.match(runningInspect?.text ?? "", /<b>状态：<\/b> 执行中/u);
+    assert.match(runningInspect?.text ?? "", /<b>Current Task Inspect<\/b>/u);
+    assert.match(runningInspect?.text ?? "", /<b>Sessions: <\/b> Project One/u);
+    assert.doesNotMatch(runningInspect?.text ?? "", /<b>Project: <\/b> Project One/u);
+    assert.match(runningInspect?.text ?? "", /<b>Status: <\/b> Running/u);
     assert.match(runningInspect?.text ?? "", /Searching docs/u);
-    assert.match(runningInspect?.text ?? "", /<b>最近命令<\/b>/u);
-    assert.match(runningInspect?.text ?? "", /1\. <b>命令：<\/b> \$ pnpm test/u);
-    assert.match(runningInspect?.text ?? "", /<b>状态：<\/b> 进行中/u);
-    assert.doesNotMatch(runningInspect?.text ?? "", /<b>结果：<\/b>/u);
+    assert.match(runningInspect?.text ?? "", /<b>Recent Commands<\/b>/u);
+    assert.match(runningInspect?.text ?? "", /1\. <b>Command: <\/b> \$ pnpm test/u);
+    assert.match(runningInspect?.text ?? "", /<b>Status: <\/b> Running/u);
+    assert.doesNotMatch(runningInspect?.text ?? "", /<b>Result: <\/b>/u);
     assert.match(runningInspect?.text ?? "", /Updated src\/service\.ts to enforce Telegram cooldown/u);
-    assert.match(runningInspect?.text ?? "", /<b>计划清单<\/b>/u);
+    assert.match(runningInspect?.text ?? "", /<b>Plan<\/b>/u);
     assert.match(runningInspect?.text ?? "", /Collect protocol evidence \(completed\)/u);
-    assert.match(runningInspect?.text ?? "", /<b>补充说明<\/b>/u);
+    assert.match(runningInspect?.text ?? "", /<b>Additional Notes<\/b>/u);
     assert.match(runningInspect?.text ?? "", /Checking event mapping against Telegram surface\./u);
     assert.doesNotMatch(runningInspect?.text ?? "", /private reasoning/u);
 
@@ -6177,12 +6177,12 @@ test("inspect renders structured activity details while running and after comple
     await (service as any).routeCommand("chat-1", "inspect", "");
     const completedInspect = getLatestNonStatusMessage(sent);
     assert.equal(completedInspect?.parseMode, "HTML");
-    assert.match(completedInspect?.text ?? "", /<b>状态：<\/b> 已完成/u);
-    assert.match(completedInspect?.text ?? "", /1\. <b>命令：<\/b> \$ pnpm test/u);
-    assert.match(completedInspect?.text ?? "", /<b>状态：<\/b> 已完成/u);
-    assert.match(completedInspect?.text ?? "", /<b>结果：<\/b> 26\/26 tests passed/u);
-    assert.match(completedInspect?.text ?? "", /<b>最近结论：<\/b> 最终答复已生成/u);
-    assert.match(completedInspect?.text ?? "", /<b>最终答复：<\/b> 已就绪/u);
+    assert.match(completedInspect?.text ?? "", /<b>Status: <\/b> Done/u);
+    assert.match(completedInspect?.text ?? "", /1\. <b>Command: <\/b> \$ pnpm test/u);
+    assert.match(completedInspect?.text ?? "", /<b>Status: <\/b> Done/u);
+    assert.match(completedInspect?.text ?? "", /<b>Result: <\/b> 26\/26 tests passed/u);
+    assert.match(completedInspect?.text ?? "", /<b>Latest Conclusion: <\/b> Final response generated/u);
+    assert.match(completedInspect?.text ?? "", /<b>Final Response: <\/b> Ready/u);
   } finally {
     await cleanup();
   }
@@ -6240,11 +6240,11 @@ test("debug journal write failures do not break inspect or turn progress handlin
     assert.ok(sent.some((entry) => isRuntimeStatusText(entry.text)));
     assert.equal(sent.some((entry) => /^Command/u.test(entry.text)), false);
     assert.equal(edited.some((text) => /Command: \$ pnpm test/u.test(text)), false);
-    assert.ok(edited.some((text) => /(状态|State): Running/u.test(text)));
+    assert.ok(edited.some((text) => /(Status|State): Running/u.test(text)));
     assert.equal(inspectMessage?.parseMode, "HTML");
-    assert.match(inspectMessage?.text ?? "", /<b>当前任务详情<\/b>/u);
-    assert.match(inspectMessage?.text ?? "", /<b>最近命令<\/b>/u);
-    assert.match(inspectMessage?.text ?? "", /1\. <b>命令：<\/b> \$ pnpm test/u);
+    assert.match(inspectMessage?.text ?? "", /<b>Current Task Inspect<\/b>/u);
+    assert.match(inspectMessage?.text ?? "", /<b>Recent Commands<\/b>/u);
+    assert.match(inspectMessage?.text ?? "", /1\. <b>Command: <\/b> \$ pnpm test/u);
   } finally {
     await cleanup();
   }
@@ -6387,7 +6387,7 @@ test("runtime card flow writes dedicated per-surface trace logs with rendered co
     assert.match(statusLog, /"message":"state_transition"/u);
     assert.match(statusLog, /"message":"render_requested"/u);
     assert.match(statusLog, /Checking Telegram session flow rendering\./u);
-    assert.match(statusLog, /"text":"计划清单"/u);
+    assert.match(statusLog, /"text":"Plan"/u);
     assert.match(statusLog, /Trace plan card \(inProgress\)/u);
     assert.match(statusLog, /"renderedText":"(🎯 <b>Active Hub<\/b>|<b>Runtime Status|<b>运行状态)/u);
 
@@ -6448,11 +6448,11 @@ test("server requests are persisted and rendered as Telegram interaction cards",
 
     assert.equal(sent.length, 2);
     assert.equal(isRuntimeStatusText(sent[0]?.text ?? ""), true);
-    assert.match(sent[1]?.text ?? "", /Codex 需要命令批准/u);
+    assert.match(sent[1]?.text ?? "", /Codex needs command approval/u);
     assert.equal((service as any).activeTurn?.statusCard.messageId, sent[0]?.messageId);
 
     const interactionMessage = sent[1];
-    assert.match(interactionMessage?.text ?? "", /Codex 需要命令批准/u);
+    assert.match(interactionMessage?.text ?? "", /Codex needs command approval/u);
     assert.equal(
       interactionMessage?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith("v3:ix:d:"),
       true
@@ -6583,7 +6583,7 @@ test("bridge commands while blocked do not reanchor runtime ahead of the pending
 
     assert.equal(sent.length, 3);
     assert.equal(isRuntimeStatusText(sent[0]?.text ?? ""), true);
-    assert.match(sent[1]?.text ?? "", /Codex 需要命令批准/u);
+    assert.match(sent[1]?.text ?? "", /Codex needs command approval/u);
     assert.match(sent[2]?.text ?? "", /当前会话|Current Session/u);
     assert.equal((service as any).activeTurn?.statusCard.messageId, sent[0]?.messageId);
   } finally {
@@ -6672,7 +6672,7 @@ test("known subagent interactions are accepted and retain subagent thread ids", 
     assert.ok(pending);
     assert.equal(pending?.threadId, "thread-sub-1");
     assert.equal(pending?.turnId, "turn-sub-1");
-    assert.match(getLatestNonStatusMessage(sent)?.text ?? "", /Codex 需要命令批准/u);
+    assert.match(getLatestNonStatusMessage(sent)?.text ?? "", /Codex needs command approval/u);
   } finally {
     await cleanup();
   }
@@ -6750,7 +6750,7 @@ test("approval callbacks resolve pending interactions and respond to the app-ser
       result: { decision: "accept" }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /已处理/u);
+    assert.match(edited.at(-1)?.text ?? "", /Processed/u);
     assert.equal(callbackAnswers.at(-1), undefined);
   } finally {
     await cleanup();
@@ -6829,7 +6829,7 @@ test("approval cancel persists canceled state and appends interaction audit jour
       result: { decision: "cancel" }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "canceled");
-    assert.match(edited.at(-1)?.text ?? "", /已取消/u);
+    assert.match(edited.at(-1)?.text ?? "", /Cancelled/u);
 
     const debugJournal = await readFile(debugFilePath, "utf8");
     assert.match(debugJournal, /"method":"bridge\/interaction\/created"/u);
@@ -6917,8 +6917,8 @@ test("declined permissions requests render rejected summaries", async () => {
         scope: "turn"
       }
     }]);
-    assert.match(edited.at(-1)?.text ?? "", /已拒绝（turn）/u);
-    assert.doesNotMatch(edited.at(-1)?.text ?? "", /已授权/u);
+    assert.match(edited.at(-1)?.text ?? "", /Rejected（turn）/u);
+    assert.doesNotMatch(edited.at(-1)?.text ?? "", /Authorized/u);
   } finally {
     await cleanup();
   }
@@ -7001,7 +7001,7 @@ test("approval callbacks preserve structured decision payloads", async () => {
       result: { decision }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /命令规则/u);
+    assert.match(edited.at(-1)?.text ?? "", /command rules/u);
   } finally {
     await cleanup();
   }
@@ -7060,7 +7060,7 @@ test("legacy exec approvals resolve with legacy decision payloads", async () => 
     assert.equal(pending?.requestMethod, "execCommandApproval");
     assert.equal(pending?.turnId, "turn-legacy");
 
-    assert.match(getLatestNonStatusMessage(sent)?.text ?? "", /兼容命令审批/u);
+    assert.match(getLatestNonStatusMessage(sent)?.text ?? "", /Legacy command approval/u);
 
     await (service as any).handleCallback({
       id: "callback-legacy-1",
@@ -7081,7 +7081,7 @@ test("legacy exec approvals resolve with legacy decision payloads", async () => 
       result: { decision: "approved_for_session" }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /已处理/u);
+    assert.match(edited.at(-1)?.text ?? "", /Processed/u);
   } finally {
     await cleanup();
   }
@@ -7263,8 +7263,8 @@ test("questionnaire interactions advance through options and pending text answer
     });
 
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "awaiting_text");
-    assert.match(edited.at(-1)?.text ?? "", /等待你直接发送/u);
-    assert.match(edited.at(-1)?.text ?? "", /敏感/u);
+    assert.match(edited.at(-1)?.text ?? "", /Please type your text answer/u);
+    assert.match(edited.at(-1)?.text ?? "", /sensitive/u);
 
     await (service as any).handleMessage(createIncomingUserMessage(1, 1, 999, "deploy after backups finish"));
 
@@ -7278,8 +7278,8 @@ test("questionnaire interactions advance through options and pending text answer
       }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /已处理/u);
-    assert.equal(edited.at(-1)?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "查看已提交回答");
+    assert.match(edited.at(-1)?.text ?? "", /Processed/u);
+    assert.equal(edited.at(-1)?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "View Submitted Answers");
 
     await (service as any).handleCallback({
       id: "callback-q3",
@@ -7298,8 +7298,8 @@ test("questionnaire interactions advance through options and pending text answer
     assert.equal(callbackAnswers.at(-1), undefined);
     assert.match(edited.at(-1)?.text ?? "", /Which environment\?/u);
     assert.match(edited.at(-1)?.text ?? "", /staging/u);
-    assert.match(edited.at(-1)?.text ?? "", /已提交敏感回答，不显示内容/u);
-    assert.equal(edited.at(-1)?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "收起已提交回答");
+    assert.match(edited.at(-1)?.text ?? "", /Sensitive answer submitted, content hidden/u);
+    assert.equal(edited.at(-1)?.options?.replyMarkup?.inline_keyboard?.[0]?.[0]?.text, "Less Submitted Answers");
   } finally {
     await cleanup();
   }
@@ -7389,7 +7389,7 @@ test("questionnaire cancel persists canceled state and treats re-click as alread
       data: undefined
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "canceled");
-    assert.match(edited.at(-1)?.text ?? "", /已取消/u);
+    assert.match(edited.at(-1)?.text ?? "", /Cancelled/u);
 
     await (service as any).handleCallback({
       id: "callback-q-cancel-2",
@@ -7406,7 +7406,7 @@ test("questionnaire cancel persists canceled state and treats re-click as alread
     });
 
     assert.equal(responseErrors.length, 1);
-    assert.equal(callbackAnswers.at(-1), "这个操作已处理。");
+    assert.equal(callbackAnswers.at(-1), "This operation has already been processed.");
   } finally {
     await cleanup();
   }
@@ -7492,7 +7492,7 @@ test("app-server exit fails unresolved interactions and clears pending text mode
 
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "failed");
     assert.equal((service as any).interactionBroker.getPendingTextMode("1", session.sessionId), null);
-    assert.match(edited.at(-1)?.text ?? "", /Codex 服务已断开/u);
+    assert.match(edited.at(-1)?.text ?? "", /Codex service disconnected/u);
   } finally {
     CodexAppServerClient.prototype.initializeAndProbe = originalInitializeAndProbe;
     await cleanup();
@@ -7698,7 +7698,7 @@ test("MCP form interactions submit typed accept payloads", async () => {
       }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /已提交 4 个字段/u);
+    assert.match(edited.at(-1)?.text ?? "", /Submitted 4 field\(s\)/u);
   } finally {
     await cleanup();
   }
@@ -7782,7 +7782,7 @@ test("MCP form interactions cancel with action cancel", async () => {
       result: { action: "cancel" }
     }]);
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "canceled");
-    assert.match(edited.at(-1)?.text ?? "", /已取消/u);
+    assert.match(edited.at(-1)?.text ?? "", /Cancelled/u);
   } finally {
     await cleanup();
   }
@@ -8301,8 +8301,8 @@ test("legacy result-send callbacks answer with a deprecation hint instead of att
     });
 
     assert.deepEqual(callbackAnswers, [
-      "这个入口已下线。请直接告诉 Codex 发送文件。",
-      "这个入口已下线。请直接告诉 Codex 发送图片。"
+      "This entry is offline. Just tell Codex to send the file directly.",
+      "This entry is offline. Just tell Codex to send the image directly."
     ]);
   } finally {
     await cleanup();
@@ -8362,7 +8362,7 @@ test("model picker skips the second step when the chosen model does not offer mu
 
     assert.equal(store.getActiveSession("1")?.selectedModel, "gpt-4.1");
     assert.equal(store.getActiveSession("1")?.selectedReasoningEffort, null);
-    assert.match(edited.at(-1)?.text ?? "", /已为会话「Project One」设置模型：gpt-4.1 \+ 默认/u);
+    assert.match(edited.at(-1)?.text ?? "", /Model for session "Project One" set to: gpt-4.1 \+ Default/u);
   } finally {
     await cleanup();
   }
@@ -8418,7 +8418,7 @@ test("model picker shows expired message when selected model index is stale", as
       data: encodeModelPickCallback(store.getActiveSession("1")!.sessionId, 9)
     });
 
-    assert.match(edited.at(-1)?.text ?? "", /这个模型列表已过期，请重新发送 \/model。/u);
+    assert.match(edited.at(-1)?.text ?? "", /This model list has expired\. Please resend \/model\./u);
   } finally {
     await cleanup();
   }
@@ -8464,13 +8464,13 @@ test("skills command lists available skills and skill selection can queue prompt
     };
 
     await (service as any).routeCommand("1", "skills", "");
-    assert.match(sent[0] ?? "", /当前会话：Project One/u);
-    assert.match(sent[0] ?? "", /当前项目：Project One/u);
-    assert.match(sent[0] ?? "", /可用技能/u);
-    assert.match(sent[0] ?? "", /\[启用\] deploy \| Deploy the current project/u);
+    assert.match(sent[0] ?? "", /Session: Project One/u);
+    assert.match(sent[0] ?? "", /Current project：Project One/u);
+    assert.match(sent[0] ?? "", /Available Skills/u);
+    assert.match(sent[0] ?? "", /\[enabled\] deploy \| Deploy the current project/u);
 
     await (service as any).routeCommand("1", "skill", "deploy");
-    assert.match(sent.at(-1) ?? "", /已记录skill：deploy/u);
+    assert.match(sent.at(-1) ?? "", /Recorded skill：deploy/u);
 
     await (service as any).handleMessage(createIncomingUserMessage(1, 1, 1301, "ship it"));
 
@@ -8552,10 +8552,10 @@ test("phase6 plugin commands list, install, and uninstall repo-scoped plugins", 
     };
 
     await (service as any).routeCommand("1", "plugins", "");
-    assert.match(sent[0] ?? "", /当前会话：Project One/u);
-    assert.match(sent[0] ?? "", /当前项目：Project One/u);
-    assert.match(sent[0] ?? "", /可用插件/u);
-    assert.match(sent[0] ?? "", /\[已安装\]\[启用\] repo\.logs \| Logs/u);
+    assert.match(sent[0] ?? "", /Session: Project One/u);
+    assert.match(sent[0] ?? "", /Current project：Project One/u);
+    assert.match(sent[0] ?? "", /Available Plugins/u);
+    assert.match(sent[0] ?? "", /\[installed\]\[enabled\] repo\.logs \| Logs/u);
     assert.match(sent[0] ?? "", /repo-market\/deploy/u);
 
     await (service as any).routeCommand("1", "plugin", "install repo-market/deploy");
@@ -8563,13 +8563,13 @@ test("phase6 plugin commands list, install, and uninstall repo-scoped plugins", 
       marketplacePath: "/marketplaces/repo",
       pluginName: "deploy"
     }]);
-    assert.match(sent[1] ?? "", /已为项目「Project One」安装插件：deploy/u);
+    assert.match(sent[1] ?? "", /Installed plugin "deploy" for project "Project One"/u);
     assert.match(sent[1] ?? "", /Slack/u);
     assert.match(sent[1] ?? "", /https:\/\/apps\.example\/slack/u);
 
     await (service as any).routeCommand("1", "plugin", "uninstall repo.logs");
     assert.deepEqual(uninstallCalls, ["repo.logs"]);
-    assert.match(sent[2] ?? "", /已为项目「Project One」卸载插件：repo\.logs/u);
+    assert.match(sent[2] ?? "", /Uninstalled plugin "repo\.logs" from project "Project One"/u);
   } finally {
     await cleanup();
   }
@@ -8661,25 +8661,25 @@ test("phase6 apps mcp account and background-terminal commands surface admin sta
     };
 
     await (service as any).routeCommand("1", "apps", "");
-    assert.match(sent[0] ?? "", /当前会话：Project One/u);
-    assert.match(sent[0] ?? "", /当前项目：Project One/u);
-    assert.match(sent[0] ?? "", /当前可用 Apps/u);
+    assert.match(sent[0] ?? "", /Session: Project One/u);
+    assert.match(sent[0] ?? "", /Current project：Project One/u);
+    assert.match(sent[0] ?? "", /Available Apps/u);
     assert.match(sent[0] ?? "", /Slack/u);
     assert.match(sent[0] ?? "", /Deploy Plugin/u);
 
     await (service as any).routeCommand("1", "mcp", "");
-    assert.match(sent[1] ?? "", /MCP 服务器状态/u);
+    assert.match(sent[1] ?? "", /MCP Server Status/u);
     assert.match(sent[1] ?? "", /github/u);
-    assert.match(sent[1] ?? "", /工具 2/u);
+    assert.match(sent[1] ?? "", /Tools 2/u);
 
     await (service as any).routeCommand("1", "mcp", "reload");
-    assert.match(sent[2] ?? "", /已重新加载 MCP 服务器配置/u);
+    assert.match(sent[2] ?? "", /MCP server config reloaded\./u);
 
     await (service as any).routeCommand("1", "mcp", "login github");
     assert.match(sent[3] ?? "", /https:\/\/auth\.example\/github/u);
 
     await (service as any).routeCommand("1", "account", "");
-    assert.match(sent[4] ?? "", /当前 Codex 账号/u);
+    assert.match(sent[4] ?? "", /Current Codex Account/u);
     assert.match(sent[4] ?? "", /ChatGPT/u);
     assert.match(sent[4] ?? "", /me@example\.com/u);
     assert.match(sent[4] ?? "", /plus/u);
@@ -8687,7 +8687,7 @@ test("phase6 apps mcp account and background-terminal commands surface admin sta
 
     await (service as any).routeCommand("1", "thread", "clean-terminals");
     assert.deepEqual(cleanCalls, ["thread-1"]);
-    assert.match(sent[5] ?? "", /已为会话「Project One」清理当前线程的后台终端/u);
+    assert.match(sent[5] ?? "", /For session "Project One"\./u);
   } finally {
     await cleanup();
   }
@@ -8740,7 +8740,7 @@ test("review command starts review mode and creates a dedicated review session w
       target: { type: "baseBranch", branch: "main" },
       delivery: "detached"
     }]);
-    assert.match(sent[0] ?? "", /已创建审查会话/u);
+    assert.match(sent[0] ?? "", /Created review session/u);
 
     const reviewSession = store.getActiveSession("1");
     assert.ok(reviewSession);
@@ -8793,7 +8793,7 @@ test("fork command creates a new active session and carries over the selected mo
       threadId: "thread-fork-source",
       model: "gpt-5"
     }]);
-    assert.match(sent[0]?.text ?? "", /已创建分叉会话：Fork Session/u);
+    assert.match(sent[0]?.text ?? "", /Created forked session: Fork Session/u);
 
     const forked = store.getActiveSession("1");
     assert.ok(forked);
@@ -8809,9 +8809,9 @@ test("fork command creates a new active session and carries over the selected mo
     await (service as any).routeCommand("1", "where", "");
 
     assert.equal(sent[1]?.parseMode, "HTML");
-    assert.match(sent[1]?.text ?? "", /<b>Codex 线程 ID：<\/b> thread-forked/u);
-    assert.match(sent[1]?.text ?? "", /<b>最近 Turn ID：<\/b> turn-forked-head/u);
-    assert.match(sent[1]?.text ?? "", /<b>上次结果：<\/b> 上次已完成/u);
+    assert.match(sent[1]?.text ?? "", /<b>Codex Thread ID: <\/b> thread-forked/u);
+    assert.match(sent[1]?.text ?? "", /<b>Last Turn ID: <\/b> turn-forked-head/u);
+    assert.match(sent[1]?.text ?? "", /<b>Last Result: <\/b> Last Done/u);
   } finally {
     await cleanup();
   }
@@ -8877,10 +8877,10 @@ test("rollback compact and thread metadata commands call the app-server and upda
     assert.equal(store.getSessionById(session.sessionId)?.displayName, "Release Prep");
     assert.equal(store.getSessionById(session.sessionId)?.lastTurnId, "turn-after-rollback");
     assert.equal(store.getSessionById(session.sessionId)?.lastTurnStatus, "completed");
-    assert.match(sent[0] ?? "", /已为会话「Project One」回滚最近 2 个 turn/u);
-    assert.match(sent[1] ?? "", /已为会话「Project One」请求压缩当前线程/u);
-    assert.match(sent[2] ?? "", /会话标题已更新为：Release Prep/u);
-    assert.match(sent[3] ?? "", /已为会话「Release Prep」更新线程元数据：branch=main, sha=abc123, origin=https:\/\/example\.com\/repo\.git/u);
+    assert.match(sent[0] ?? "", /For session "Project One" rolled back the last 2 turn\(s\)/u);
+    assert.match(sent[1] ?? "", /For session "Project One" requested to compact the current thread/u);
+    assert.match(sent[2] ?? "", /Session title updated to: Release Prep/u);
+    assert.match(sent[3] ?? "", /For session "Release Prep": branch=main, sha=abc123, origin=https:\/\/example\.com\/repo\.git/u);
   } finally {
     await cleanup();
   }
@@ -8983,7 +8983,7 @@ test("rollback clears cached activity so inspect renders the rolled-back thread 
     await (service as any).routeCommand("chat-1", "inspect", "");
 
     assert.equal(readCalls, 1);
-    assert.match(sent[0]?.text ?? "", /已为会话「Project One」回滚最近 1 个 turn/u);
+    assert.match(sent[0]?.text ?? "", /For session "Project One" rolled back the last 1 turn\(s\)/u);
     assert.equal(sent[1]?.parseMode, "HTML");
     assert.match(sent[1]?.text ?? "", /\$ echo fresh/u);
     assert.doesNotMatch(sent[1]?.text ?? "", /stale cached output/u);
@@ -9129,7 +9129,7 @@ test("telegram photo messages queue a local image input and keep the bot token o
       ]
     });
 
-    assert.match(sent.at(-1) ?? "", /已记录图片/u);
+    assert.match(sent.at(-1) ?? "", /Recorded image/u);
 
     await (service as any).handleMessage(createIncomingUserMessage(1, 1, 1402, "describe this screenshot"));
 
@@ -9268,7 +9268,7 @@ test("slash commands clear pending auto-attach before the next plain-text turn",
     await (service as any).handleMessage(createIncomingUserMessage(1, 1, 1416, "/help"));
     await (service as any).handleMessage(createIncomingUserMessage(1, 1, 1417, "just continue"));
 
-    assert.match(sent[0] ?? "", /已接收文件附件/u);
+    assert.match(sent[0] ?? "", /File received/u);
     assert.equal(startTurnCalls.length, 1);
     assert.deepEqual(startTurnCalls[0], {
       threadId: "thread-auto-attach-clear",
@@ -9394,7 +9394,7 @@ test("telegram photo download failures do not leave a pending rich input behind"
 
     assert.equal(startTurnCalls.length, 0);
     assert.equal((service as any).richInputAdapter.pendingRichInputComposers.size, 0);
-    assert.match(sent.at(-1) ?? "", /暂时无法读取这张图片/u);
+    assert.match(sent.at(-1) ?? "", /Unable to read this image temporarily/u);
   } finally {
     await cleanup();
   }
@@ -9448,7 +9448,7 @@ test("serverRequest resolved notification matches numeric request ids and closes
     });
 
     assert.equal(store.getPendingInteraction(pending?.interactionId ?? "", "1")?.state, "answered");
-    assert.match(edited.at(-1)?.text ?? "", /已处理/u);
+    assert.match(edited.at(-1)?.text ?? "", /Processed/u);
   } finally {
     await cleanup();
   }
@@ -9544,7 +9544,7 @@ test("phase6 handles send_telegram_document dynamic tool calls and still rejects
         message: "ChatGPT auth token refresh is not supported by the active bridge pack"
       }
     ]);
-    assert.match(sent.join("\n"), /ChatGPT 登录令牌刷新/u);
+    assert.match(sent.join("\n"), /ChatGPT token refresh/u);
   } finally {
     await cleanup();
   }
@@ -9636,7 +9636,7 @@ test("global runtime notices persist as app-server notices when Telegram deliver
     const notices = store.listRuntimeNotices("1");
     assert.equal(notices.length, 1);
     assert.equal(notices[0]?.type, "app_server_notice");
-    assert.match(notices[0]?.message ?? "", /Codex 配置警告：bad config/u);
+    assert.match(notices[0]?.message ?? "", /Codex Config warning：bad config/u);
     assert.match(notices[0]?.message ?? "", /line 4/u);
   } finally {
     await cleanup();
@@ -9700,11 +9700,11 @@ test("runtime command persists edited status-line fields through callbacks", asy
     assert.deepEqual(store.getRuntimeCardPreferences().fields, [
       "model-name"
     ]);
-    assert.equal(callbackAnswers.at(-1), "已保存。");
+    assert.equal(callbackAnswers.at(-1), "Saved.");
     assert.equal(edited.at(-1)?.options?.replyMarkup, undefined);
     assert.equal(edited.at(-1)?.text, [
-      "<b>已应用 Runtime 卡片字段</b>",
-      "<b>当前字段：</b> 模型名"
+      "<b>Applied Runtime Card Fields</b>",
+      "<b>Current fields:</b> Model"
     ].join("\n"));
   } finally {
     await cleanup();
@@ -9766,8 +9766,8 @@ test("runtime reset only updates the draft until save is clicked", async () => {
     });
 
     assert.deepEqual(store.getRuntimeCardPreferences().fields, []);
-    assert.equal(callbackAnswers.at(-1), "已恢复默认，记得保存。");
-    assert.match(edited.at(-1)?.text ?? "", /当前没有已选字段。/u);
+    assert.equal(callbackAnswers.at(-1), "Defaults restored. Remember to save.");
+    assert.match(edited.at(-1)?.text ?? "", /No fields selected\./u);
     assert.ok(edited.at(-1)?.options?.replyMarkup?.inline_keyboard?.length);
   } finally {
     await cleanup();
@@ -9840,7 +9840,7 @@ test("runtime callbacks expire after save closes the picker", async () => {
       data: originalToggleCallback
     });
 
-    assert.equal(callbackAnswers.at(-1), "这个按钮已过期，请重新发送 /runtime。");
+    assert.equal(callbackAnswers.at(-1), "This button has expired. Please resend /runtime.");
     assert.deepEqual(store.getRuntimeCardPreferences().fields, ["model-name"]);
   } finally {
     await cleanup();
@@ -9876,7 +9876,7 @@ test("language command shows a picker and callback persists the global language"
 
     await (service as any).routeCommand("1", "language", "");
     assert.equal(sent[0]?.parseMode, "HTML");
-    assert.match(sent[0]?.text ?? "", /<b>桥接语言<\/b>/u);
+    assert.match(sent[0]?.text ?? "", /<b>Bridge Language<\/b>/u);
     assert.equal(sent[0]?.replyMarkup?.inline_keyboard?.[1]?.[0]?.callback_data, "v4:lg:s:en");
 
     await (service as any).handleCallback({
@@ -9957,7 +9957,7 @@ test("formatRuntimeStatusLineField uses cli token and context field semantics fo
     );
     assert.equal(
       (service as any).formatRuntimeStatusLineField("model-with-reasoning", persistedSession, inspect, null, null),
-      "model-with-reasoning: gpt-5 + 高"
+      "model-with-reasoning: gpt-5 + High"
     );
     assert.equal(
       (service as any).formatRuntimeStatusLineField("total-input-tokens", persistedSession, inspect, null, null),
@@ -10082,7 +10082,7 @@ test("bare rollback command opens a target picker and confirms rollback from thr
     };
 
     await (service as any).routeCommand("1", "rollback", "");
-    assert.match(sent[0]?.text ?? "", /语音：打开日志/u);
+    assert.match(sent[0]?.text ?? "", /Voice: 打开日志/u);
 
     await (service as any).handleCallback({
       id: "rollback-pick",
@@ -10113,7 +10113,7 @@ test("bare rollback command opens a target picker and confirms rollback from thr
 
     assert.deepEqual(rollbackCalls, [{ threadId: "thread-rb-picker", numTurns: 1 }]);
     assert.equal(store.getSessionById(session.sessionId)?.lastTurnId, "turn-2");
-    assert.match(edited.at(-1)?.text ?? "", /已回滚到/u);
+    assert.match(edited.at(-1)?.text ?? "", /Rolled back to/u);
   } finally {
     await cleanup();
   }
@@ -10178,7 +10178,7 @@ test("voice messages report disabled input when the feature flag is off", async 
       }
     });
 
-    assert.equal(sent.at(-1), "未启用语音输入。");
+    assert.equal(sent.at(-1), "Voice input is not enabled.");
   } finally {
     await cleanup();
   }
@@ -10263,8 +10263,8 @@ test("voice processing runs in the background so later commands are not blocked"
     });
     await (service as any).routeCommand("1", "where", "");
 
-    assert.equal(sent[0]?.text, "已收到语音，正在转写。");
-    assert.match(sent[1]?.text ?? "", /Bridge 会话 ID/u);
+    assert.equal(sent[0]?.text, "Voice received, transcribing.");
+    assert.match(sent[1]?.text ?? "", /Bridge Sessions ID/u);
     assert.equal(sent[1]?.parseMode, "HTML");
 
     releaseVoiceTask();

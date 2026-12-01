@@ -23,20 +23,20 @@ test("normalizeServerRequest converts command approvals into a bridge-owned appr
     itemId: "item-1",
     approvalId: "approval-1",
     decisionOptions: [
-      { key: "accept", kind: "accept", label: "批准", payload: { decision: "accept" } },
+      { key: "accept", kind: "accept", label: "Approve", payload: { decision: "accept" } },
       {
         key: "acceptForSession",
         kind: "acceptForSession",
-        label: "本会话内总是批准",
+        label: "Always approve in this session",
         payload: { decision: "acceptForSession" }
       },
-      { key: "decline", kind: "decline", label: "拒绝", payload: { decision: "decline" } },
-      { key: "cancel", kind: "cancel", label: "取消本次交互", payload: { decision: "cancel" } }
+      { key: "decline", kind: "decline", label: "Reject", payload: { decision: "decline" } },
+      { key: "cancel", kind: "cancel", label: "Cancel this interaction", payload: { decision: "cancel" } }
     ],
-    title: "Codex 需要命令批准",
-    subtitle: "命令审批",
+    title: "Codex needs command approval",
+    subtitle: "Command approval",
     body: "pnpm test",
-    detail: "needs network\n目录：/tmp/project",
+    detail: "needs network\nDirectory：/tmp/project",
     rawParams: {
       threadId: "thread-1",
       turnId: "turn-1",
@@ -78,11 +78,11 @@ test("normalizeServerRequest preserves structured approval decision payloads", (
 
   assert.equal(normalized?.kind, "approval");
   assert.deepEqual(normalized && "decisionOptions" in normalized ? normalized.decisionOptions : null, [
-    { key: "accept", kind: "accept", label: "批准", payload: { decision: "accept" } },
+    { key: "accept", kind: "accept", label: "Approve", payload: { decision: "accept" } },
     {
       key: "acceptWithExecpolicyAmendment",
       kind: "acceptWithExecpolicyAmendment",
-      label: "批准并记住命令规则",
+      label: "Approve and remember command rule",
       payload: {
         decision: {
           acceptWithExecpolicyAmendment: {
@@ -95,7 +95,7 @@ test("normalizeServerRequest preserves structured approval decision payloads", (
     {
       key: "applyNetworkPolicyAmendment",
       kind: "applyNetworkPolicyAmendment",
-      label: "批准并保存网络规则（example.com）",
+      label: "Approve and save network rule (example.com)",
       payload: {
         decision: {
           applyNetworkPolicyAmendment: {
@@ -107,7 +107,7 @@ test("normalizeServerRequest preserves structured approval decision payloads", (
         }
       }
     },
-    { key: "decline", kind: "decline", label: "拒绝", payload: { decision: "decline" } }
+    { key: "decline", kind: "decline", label: "Reject", payload: { decision: "decline" } }
   ]);
 });
 
@@ -158,7 +158,7 @@ test("normalizeServerRequest converts permissions and questionnaire requests", (
     threadId: "thread-1",
     turnId: "turn-1",
     itemId: "item-3",
-    title: "Codex 需要更多信息",
+    title: "Codex needs more info",
     questions: [
       {
         id: "environment",
@@ -241,20 +241,20 @@ test("normalizeServerRequest converts legacy approval requests with conversation
     itemId: "call-patch-1",
     approvalId: null,
     decisionOptions: [
-      { key: "accept", kind: "accept", label: "批准", payload: { decision: "approved" } },
+      { key: "accept", kind: "accept", label: "Approve", payload: { decision: "approved" } },
       {
         key: "acceptForSession",
         kind: "acceptForSession",
-        label: "本会话内总是批准",
+        label: "Always approve in this session",
         payload: { decision: "approved_for_session" }
       },
-      { key: "decline", kind: "decline", label: "拒绝", payload: { decision: "denied" } },
-      { key: "cancel", kind: "cancel", label: "取消本次交互", payload: { decision: "abort" } }
+      { key: "decline", kind: "decline", label: "Reject", payload: { decision: "denied" } },
+      { key: "cancel", kind: "cancel", label: "Cancel this interaction", payload: { decision: "abort" } }
     ],
-    title: "Codex 需要补丁批准",
-    subtitle: "兼容补丁审批",
+    title: "Codex needs patch approval",
+    subtitle: "Legacy patch approval",
     body: "src/service.ts\nREADME.md",
-    detail: "needs write access\n授权根目录：/tmp/project",
+    detail: "needs write access\nAuthorized root directory: /tmp/project",
     rawParams: {
       conversationId: "thread-legacy",
       callId: "call-patch-1",
@@ -291,20 +291,20 @@ test("normalizeServerRequest converts legacy approval requests with conversation
     itemId: "approval-legacy-1",
     approvalId: "approval-legacy-1",
     decisionOptions: [
-      { key: "accept", kind: "accept", label: "批准", payload: { decision: "approved" } },
+      { key: "accept", kind: "accept", label: "Approve", payload: { decision: "approved" } },
       {
         key: "acceptForSession",
         kind: "acceptForSession",
-        label: "本会话内总是批准",
+        label: "Always approve in this session",
         payload: { decision: "approved_for_session" }
       },
-      { key: "decline", kind: "decline", label: "拒绝", payload: { decision: "denied" } },
-      { key: "cancel", kind: "cancel", label: "取消本次交互", payload: { decision: "abort" } }
+      { key: "decline", kind: "decline", label: "Reject", payload: { decision: "denied" } },
+      { key: "cancel", kind: "cancel", label: "Cancel this interaction", payload: { decision: "abort" } }
     ],
-    title: "Codex 需要命令批准",
-    subtitle: "兼容命令审批",
+    title: "Codex needs command approval",
+    subtitle: "Legacy command approval",
     body: "pnpm test --runInBand",
-    detail: "needs shell access\n目录：/tmp/project",
+    detail: "needs shell access\nDirectory：/tmp/project",
     rawParams: {
       conversationId: "thread-legacy",
       callId: "call-exec-1",
@@ -333,7 +333,7 @@ test("normalizeServerRequest converts MCP elicitation URL and form modes", () =>
     threadId: "thread-1",
     turnId: "turn-1",
     serverName: "docs",
-    title: "MCP 需要用户确认",
+    title: "MCP needs user confirmation",
     message: "Open the docs approval page.",
     mode: "url",
     detail: "https://example.com",
@@ -388,12 +388,12 @@ test("normalizeServerRequest converts MCP elicitation URL and form modes", () =>
     threadId: "thread-1",
     turnId: "turn-2",
     itemId: "elicitation-1",
-    title: "MCP 需要更多信息",
+    title: "MCP needs more info",
     questions: [
       {
         id: "environment",
         header: "environment",
-        question: "Choose target environment.\n从下方选一个选项。\n这是必填项。",
+        question: "Choose target environment.\nSelect an option below.\nThis is required.",
         options: [
           { value: "staging", label: "staging", description: "staging" },
           { value: "prod", label: "prod", description: "prod" }
@@ -407,10 +407,10 @@ test("normalizeServerRequest converts MCP elicitation URL and form modes", () =>
       {
         id: "force",
         header: "force",
-        question: "Whether to force the deploy.\n请选择是或否。\n这是必填项。",
+        question: "Whether to force the deploy.\nPlease select yes or no.\nThis is required.",
         options: [
-          { value: "true", label: "是", description: "返回 true" },
-          { value: "false", label: "否", description: "返回 false" }
+          { value: "true", label: "Yes", description: "Return true" },
+          { value: "false", label: "No", description: "Return false" }
         ],
         isOther: false,
         isSecret: false,
@@ -421,7 +421,7 @@ test("normalizeServerRequest converts MCP elicitation URL and form modes", () =>
       {
         id: "retries",
         header: "retries",
-        question: "Retry count.\n请直接发送整数。\n这是必填项。",
+        question: "Retry count.\nPlease send an integer.\nThis is required.",
         options: null,
         isOther: true,
         isSecret: false,
@@ -432,9 +432,9 @@ test("normalizeServerRequest converts MCP elicitation URL and form modes", () =>
       {
         id: "tags",
         header: "tags",
-        question: "Optional deploy tags.\n可选值：blue、green。多个值请用逗号分隔。\n这是可选项。",
+        question: "Optional deploy tags.\nAllowed values: blue, green. Separate multiple values with commas.\nThis is optional.",
         options: [
-          { value: SKIP_QUESTION_OPTION_VALUE, label: "跳过", description: "保留为空" }
+          { value: SKIP_QUESTION_OPTION_VALUE, label: "Skip", description: "Keep empty" }
         ],
         isOther: true,
         isSecret: false,

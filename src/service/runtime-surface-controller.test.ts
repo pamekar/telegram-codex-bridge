@@ -316,9 +316,9 @@ test("RuntimeSurfaceController saves runtime preferences and refreshes the activ
     await controller.handleRuntimePreferencesSaveCallback("runtime-save", "chat-1", messageId, token);
 
     assert.deepEqual(store.getRuntimeCardPreferences().fields, ["model-name"]);
-    assert.equal(callbackAnswers.at(-1), "已保存。");
+    assert.equal(callbackAnswers.at(-1), "Saved.");
     assert.deepEqual(refreshReasons, ["runtime_preferences_saved"]);
-    assert.match(editedHtml.at(-1)?.html ?? "", /模型名/u);
+    assert.match(editedHtml.at(-1)?.html ?? "", /Model/u);
   } finally {
     await cleanup();
   }
@@ -353,11 +353,11 @@ test("RuntimeSurfaceController falls back to a fresh summary when runtime prefer
     await controller.handleRuntimePreferencesSaveCallback("runtime-save", "chat-1", messageId, token);
 
     assert.deepEqual(store.getRuntimeCardPreferences().fields, ["model-name"]);
-    assert.equal(callbackAnswers.at(-1), "已保存。");
+    assert.equal(callbackAnswers.at(-1), "Saved.");
     assert.deepEqual(refreshReasons, ["runtime_preferences_saved"]);
     assert.equal(editedHtml.at(-1)?.messageId, messageId);
     assert.equal(sentHtml.length, 2);
-    assert.match(sentHtml.at(-1)?.html ?? "", /模型名/u);
+    assert.match(sentHtml.at(-1)?.html ?? "", /Model/u);
   } finally {
     await cleanup();
   }
@@ -388,7 +388,7 @@ test("RuntimeSurfaceController runtime preference callbacks expire after save cl
       "current-dir"
     );
 
-    assert.equal(callbackAnswers.at(-1), "这个按钮已过期，请重新发送 /runtime。");
+    assert.equal(callbackAnswers.at(-1), "This button has expired. Please resend /runtime.");
   } finally {
     await cleanup();
   }
@@ -1086,10 +1086,10 @@ test("RuntimeSurfaceController keeps a newly created idle session out of the liv
 
     const html = sentHtml[0]?.html ?? "";
     const replyMarkup = sentHtml[0]?.replyMarkup as TelegramInlineKeyboardMarkup | undefined;
-    assert.doesNotMatch(html, /<b>当前输入会话<\/b>/u);
-    assert.doesNotMatch(html, /<b>\[当前查看中的会话\]<\/b>/u);
-    assert.match(html, /<b>\[其他运行中的会话\]<\/b>/u);
-    assert.match(html, /🟢 <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: Running\)<\/i>/u);
+    assert.doesNotMatch(html, /<b>Current input session<\/b>/u);
+    assert.doesNotMatch(html, /<b>\[Viewed Session\]<\/b>/u);
+    assert.match(html, /<b>\[Other Running Sessions\]<\/b>/u);
+    assert.match(html, /🟢 <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: Running\)<\/i>/u);
     assert.deepEqual(replyMarkup?.inline_keyboard[0]?.map((button) => button.text), ["1", "·", "·", "·", "·"]);
   } finally {
     await cleanup();
@@ -1189,8 +1189,8 @@ test("RuntimeSurfaceController commits hub focus changes when Telegram reports t
     assert.equal(committedHubState?.messageId, sentHtml[0]?.messageId ?? 0);
     assert.equal(committedHubState?.visibleState.focusedSessionId, sessionTwo.sessionId);
     assert.equal((committedHubState?.visibleState.callbackVersion ?? 0) > 0, true);
-    assert.match(sentHtml[1]?.html ?? "", /Recent output/u);
-    assert.match(sentHtml[1]?.html ?? "", /This session has no recent output yet/u);
+    assert.match(sentHtml[1]?.html ?? "", /Recent Output/u);
+    assert.match(sentHtml[1]?.html ?? "", /No recent output for this session\./u);
   } finally {
     await cleanup();
   }
@@ -1300,9 +1300,9 @@ test("RuntimeSurfaceController hub selection sends and replaces a recent-output 
       2
     );
 
-    assert.equal(callbackAnswers.at(-1), "已切换到会话：Session Beta");
+    assert.equal(callbackAnswers.at(-1), "Switched to session: Session Beta");
     assert.equal(sentHtml.length, 2);
-    assert.match(sentHtml[1]?.html ?? "", /Recent output/u);
+    assert.match(sentHtml[1]?.html ?? "", /Recent Output/u);
     assert.match(sentHtml[1]?.html ?? "", /Session Beta/u);
     assert.deepEqual(
       parseCallbackData(
@@ -1320,7 +1320,7 @@ test("RuntimeSurfaceController hub selection sends and replaces a recent-output 
       1
     );
 
-    assert.equal(callbackAnswers.at(-1), "已切换到会话：Session Alpha");
+    assert.equal(callbackAnswers.at(-1), "Switched to session: Session Alpha");
     assert.equal(sentHtml.length, 3);
     assert.match(sentHtml[2]?.html ?? "", /Session Alpha/u);
     assert.deepEqual(deletedMessages, [sentHtml[1]?.messageId ?? 0]);
@@ -1392,7 +1392,7 @@ test("RuntimeSurfaceController rejects archived sessions when selecting a retain
       1
     );
 
-    assert.equal(callbackAnswers.at(-1), "这个按钮已过期，请重新操作。");
+    assert.equal(callbackAnswers.at(-1), "This button has expired. Please try again.");
     assert.equal(store.getActiveSession("chat-1"), null);
     assert.equal(editedHtml.length, editCountBeforeSelect);
   } finally {
@@ -1541,7 +1541,7 @@ test("RuntimeSurfaceController retains a completed hub instead of deleting its m
     assert.deepEqual(deleteAttempts, []);
     assert.equal(chatState?.liveHubs.size, 1);
     assert.deepEqual(chatState?.retainedMessages ?? [], []);
-    assert.match(editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1 · 已完成\]/u);
+    assert.match(editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1 · Done\]/u);
   } finally {
     await cleanup();
   }
@@ -1626,7 +1626,7 @@ test("RuntimeSurfaceController keeps the completed hub visible after terminal ha
     await controller.completeTerminalRuntimeHandoff("chat-1", session.sessionId);
     assert.equal(runtimeHubStates.get("chat-1")?.liveHubs.size ?? 0, 1);
     assert.equal(runtimeHubStates.get("chat-1")?.liveHubs.get(0)?.messageId, initialMessageId);
-    assert.match(editedHtml.at(-1)?.html ?? sentHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1 · 已完成\]/u);
+    assert.match(editedHtml.at(-1)?.html ?? sentHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1 · Done\]/u);
   } finally {
     await cleanup();
   }
@@ -1704,9 +1704,9 @@ test("RuntimeSurfaceController renders slot-based hub headers and selector butto
       forcePreferredFocus: true
     });
 
-    assert.match(sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1\]/u);
-    assert.match(sentHtml[0]?.html ?? "", /<b>\[当前查看中的会话\]<\/b>/u);
-    assert.match(sentHtml[0]?.html ?? "", /<b>\[其他运行中的会话\]<\/b>/u);
+    assert.match(sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1\]/u);
+    assert.match(sentHtml[0]?.html ?? "", /<b>\[Viewed Session\]<\/b>/u);
+    assert.match(sentHtml[0]?.html ?? "", /<b>\[Other Running Sessions\]<\/b>/u);
     assert.deepEqual((sentHtml[0]?.replyMarkup as TelegramInlineKeyboardMarkup | undefined)?.inline_keyboard[0]?.map((button) => button.text), ["1", "2", "·", "·", "·"]);
   } finally {
     await cleanup();
@@ -1752,7 +1752,7 @@ test("RuntimeSurfaceController reuses a completed latest hub when it still has a
 
     activeTurns.length = 0;
     await controller.refreshLiveRuntimeHubs("chat-1", "turn_terminal", null, session.sessionId);
-    assert.match(editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1 · 已完成\]/u);
+    assert.match(editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1 · Done\]/u);
 
     const nextSession = await store.createSession({
       chatId: "chat-1",
@@ -1785,7 +1785,7 @@ test("RuntimeSurfaceController reuses a completed latest hub when it still has a
     });
 
     assert.equal(sentHtml.length, 1);
-    assert.match(editedHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1\]/u);
+    assert.match(editedHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1\]/u);
     assert.deepEqual((editedHtml.at(-1)?.replyMarkup as TelegramInlineKeyboardMarkup | undefined)?.inline_keyboard[0]?.map((button) => button.text), ["1", "2", "·", "·", "·"]);
   } finally {
     await cleanup();
@@ -1873,7 +1873,7 @@ test("RuntimeSurfaceController admits new work only into the latest hub, not old
     assert.equal(orderedHubs.length, 3);
     assert.equal(orderedHubs[0]?.slots[0]?.sessionId, null);
     assert.equal(orderedHubs[2]?.slots[0]?.sessionId, nextSession.sessionId);
-    assert.match(sentHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：3\/3\]/u);
+    assert.match(sentHtml.at(-1)?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 3\/3\]/u);
   } finally {
     await cleanup();
   }
@@ -2041,7 +2041,7 @@ test("RuntimeSurfaceController evicts the oldest non-running hub before creating
     const orderedHubs = [...(runtimeHubStates.get("chat-1")?.liveHubs.values() ?? [])].sort((left, right) => (left as any).windowIndex - (right as any).windowIndex);
     const renderedHeaders = orderedHubs.map((hubState) => {
       const text = (controller as any).buildLiveHubRenderPayload("chat-1", hubState, orderedHubs.length, activeTurns).text as string;
-      return text.match(/Active Hub<\/b> \[目录：(\d+\/\d+)/u)?.[1] ?? null;
+      return text.match(/Active Hub<\/b> \[Slot (\d+\/\d+)/u)?.[1] ?? null;
     });
     assert.deepEqual(renderedHeaders, ["1/3", "2/3", "3/3"]);
   } finally {
@@ -2148,7 +2148,7 @@ test("RuntimeSurfaceController prunes temporary overflow hubs after older hubs s
     const orderedHubs = [...(runtimeHubStates.get("chat-1")?.liveHubs.values() ?? [])].sort((left, right) => (left as any).windowIndex - (right as any).windowIndex);
     const renderedHeaders = orderedHubs.map((hubState) => {
       const text = (controller as any).buildLiveHubRenderPayload("chat-1", hubState, orderedHubs.length, activeTurns).text as string;
-      return text.match(/Active Hub<\/b> \[目录：(\d+\/\d+)/u)?.[1] ?? null;
+      return text.match(/Active Hub<\/b> \[Slot (\d+\/\d+)/u)?.[1] ?? null;
     });
     assert.deepEqual(renderedHeaders, ["1/3", "2/3", "3/3"]);
   } finally {
@@ -2665,10 +2665,10 @@ test("RuntimeSurfaceController keeps terminal slots in recent ended sessions on 
     await controller.refreshLiveRuntimeHubs("chat-1", "turn_terminal", null, sessionOne.sessionId);
 
     const latestHtml = editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "";
-    assert.match(latestHtml, /<b>\[当前查看中的会话\]<\/b>/u);
-    assert.match(latestHtml, /<b>\[最近结束的会话\]<\/b>/u);
-    assert.match(latestHtml, /🏁 <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: 已完成\)<\/i>/u);
-    assert.match(latestHtml, /🟢 <b>SESSION #2: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: Running\)<\/i>/u);
+    assert.match(latestHtml, /<b>\[Viewed Session\]<\/b>/u);
+    assert.match(latestHtml, /<b>\[Recently Completed\]<\/b>/u);
+    assert.match(latestHtml, /🟡 <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: Done\)<\/i>/u);
+    assert.match(latestHtml, /🟢 <b>SESSION #2: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: Running\)<\/i>/u);
   } finally {
     await cleanup();
   }
@@ -2776,11 +2776,11 @@ test("RuntimeSurfaceController shows app-server-exit failures in recent ended se
     await controller.refreshLiveRuntimeHubs("chat-1", "turn_terminal", null, sessionThree.sessionId);
 
     const latestHtml = editedHtml.at(-1)?.html ?? sentHtml[0]?.html ?? "";
-    assert.match(latestHtml, /<b>\[当前查看中的会话\]<\/b>/u);
-    assert.match(latestHtml, /⛔ <b>SESSION #3: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: failed\)<\/i>/u);
-    assert.match(latestHtml, /<b>\[最近结束的会话\]<\/b>/u);
-    assert.match(latestHtml, /⛔ <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: failed\)<\/i>/u);
-    assert.match(latestHtml, /⛔ <b>SESSION #2: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: failed\)<\/i>/u);
+    assert.match(latestHtml, /<b>\[Viewed Session\]<\/b>/u);
+    assert.match(latestHtml, /⛔ <b>SESSION #3: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: failed\)<\/i>/u);
+    assert.match(latestHtml, /<b>\[Recently Completed\]<\/b>/u);
+    assert.match(latestHtml, /⛔ <b>SESSION #1: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: failed\)<\/i>/u);
+    assert.match(latestHtml, /⛔ <b>SESSION #2: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: failed\)<\/i>/u);
   } finally {
     await cleanup();
   }
@@ -2821,7 +2821,7 @@ test("RuntimeSurfaceController reanchors and localizes the recovery hub after br
 
     const delivered = await controller.sendRecoveryHub("chat-1", [sessionOne.sessionId, sessionTwo.sessionId]);
     assert.equal(delivered, true);
-    assert.match(sentHtml[0]?.html ?? "", /\[当前查看中的会话\]/u);
+    assert.match(sentHtml[0]?.html ?? "", /\[Viewed Session\]/u);
     assert.match(sentHtml[0]?.html ?? "", /Recovered/u);
 
     language = "en";
@@ -2872,11 +2872,11 @@ test("RuntimeSurfaceController recovery hub shows a separate current input sessi
     assert.equal(delivered, true);
 
     const html = sentHtml[0]?.html ?? "";
-    assert.match(html, /<b>\[当前输入会话\]<\/b>/u);
-    assert.match(html, /🟡 <b>SESSION: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(状态: 空闲\)<\/i>[\s\S]*?<i>\(当前输入\)<\/i>/u);
-    assert.match(html, /<b>\[当前查看中的会话\]<\/b>/u);
-    assert.match(html, /🟡 <b>SESSION #1: Recovered Project<\/b>[\s\S]*?<i>\(状态: Recovered\)<\/i>[\s\S]*?<i>\(查看中\)<\/i>/u);
-    assert.doesNotMatch(html, /当前查看中的运行会话/u);
+    assert.match(html, /<b>\[Current input session\]<\/b>/u);
+    assert.match(html, /🟡 <b>SESSION: Session Alpha<\/b>[\s\S]*?<i>\(Folder: Project One\)<\/i>[\s\S]*?<i>\(Status: Idle\)<\/i>[\s\S]*?<i>\(Current input\)<\/i>/u);
+    assert.match(html, /<b>\[Viewed Session\]<\/b>/u);
+    assert.match(html, /🟡 <b>SESSION #1: Recovered Project<\/b>[\s\S]*?<i>\(Status: Recovered\)<\/i>[\s\S]*?<i>\(Viewing\)<\/i>/u);
+    assert.doesNotMatch(html, /Viewing the running sessions/u);
   } finally {
     await cleanup();
   }
@@ -3426,10 +3426,10 @@ test("RuntimeSurfaceController keeps expanded hub plan sections when the slimmer
 
     const compactEdit = editCalls[editCountBeforeRefresh];
     assert.ok(compactEdit);
-    assert.match(compactEdit?.html ?? "", /🎯 <b>Active Hub<\/b> \[目录：1\/1\]/u);
-    assert.match(compactEdit?.html ?? "", /<b>\[计划详情\]<\/b>/u);
+    assert.match(compactEdit?.html ?? "", /🎯 <b>Active Hub<\/b> \[Slot 1\/1\]/u);
+    assert.match(compactEdit?.html ?? "", /<b>\[PlanInspect\]<\/b>/u);
     assert.deepEqual(compactEdit?.replyMarkup?.inline_keyboard?.[0]?.map((button) => button.text), ["1", "·", "·", "·", "·"]);
-    assert.equal(compactEdit?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "收起计划清单");
+    assert.equal(compactEdit?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "Collapse Plan");
     assert.match(compactEdit?.replyMarkup?.inline_keyboard?.[1]?.[0]?.callback_data ?? "", /plan:collapse/u);
 
     const runtimeHubStates = (controller as unknown as {

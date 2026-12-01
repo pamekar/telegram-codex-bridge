@@ -156,7 +156,7 @@ test("browse requires an active session", async () => {
     await context.coordinator.handleBrowse("chat-1");
     assert.deepEqual(context.sentMessages, [{
       chatId: "chat-1",
-      text: "当前没有活动会话，请先发送 /new 或 /use 进入项目。"
+      text: "CurrentNo active sessions，Please send /new or /use to enter a project."
     }]);
   } finally {
     await context.cleanup();
@@ -180,7 +180,7 @@ test("browse opens the current project root and lists directory entries", async 
     await context.coordinator.handleBrowse("chat-1");
 
     assert.equal(context.sentHtml.length, 1);
-    assert.match(context.sentHtml[0]?.html ?? "", /<b>文件浏览<\/b>/u);
+    assert.match(context.sentHtml[0]?.html ?? "", /<b>File Browser<\/b>/u);
     assert.match(context.sentHtml[0]?.html ?? "", /docs\//u);
     assert.match(context.sentHtml[0]?.html ?? "", /README\.md/u);
     const token = getOnlyBrowseToken(context.coordinator);
@@ -213,7 +213,7 @@ test("browse opens text previews and returns to the directory view", async () =>
       entryIndex: 0
     });
 
-    assert.match(context.editedHtml.at(-1)?.html ?? "", /<b>文件预览<\/b>/u);
+    assert.match(context.editedHtml.at(-1)?.html ?? "", /<b>File Preview<\/b>/u);
     assert.match(context.editedHtml.at(-1)?.html ?? "", /&lt;tag&gt;/u);
 
     await context.coordinator.handleBrowseCallback("cb-back", "chat-1", 1000, {
@@ -221,7 +221,7 @@ test("browse opens text previews and returns to the directory view", async () =>
       token
     });
 
-    assert.match(context.editedHtml.at(-1)?.html ?? "", /<b>文件浏览<\/b>/u);
+    assert.match(context.editedHtml.at(-1)?.html ?? "", /<b>File Browser<\/b>/u);
     assert.match(context.editedHtml.at(-1)?.html ?? "", /index\.ts/u);
   } finally {
     await context.cleanup();
@@ -253,8 +253,8 @@ test("browse sends image previews and binary metadata without replacing the brow
     });
 
     assert.equal(context.sentPhotos.length, 1);
-    assert.match(context.sentPhotos[0]?.caption ?? "", /<b>图片预览<\/b>/u);
-    assert.equal(context.callbackAnswers.at(-1), "已发送图片预览。");
+    assert.match(context.sentPhotos[0]?.caption ?? "", /<b>Image Preview<\/b>/u);
+    assert.equal(context.callbackAnswers.at(-1), "Image preview sent.");
     assert.equal(context.editedHtml.length, 0);
 
     await context.coordinator.handleBrowseCallback("cb-binary", "chat-1", 1000, {
@@ -263,8 +263,8 @@ test("browse sends image previews and binary metadata without replacing the brow
       entryIndex: 0
     });
 
-    assert.match(context.sentHtml.at(-1)?.html ?? "", /<b>文件信息<\/b>/u);
-    assert.match(context.sentHtml.at(-1)?.html ?? "", /二进制或暂不支持预览/u);
+    assert.match(context.sentHtml.at(-1)?.html ?? "", /<b>File Info<\/b>/u);
+    assert.match(context.sentHtml.at(-1)?.html ?? "", /Binary or unsupported preview/u);
     assert.equal(context.editedHtml.length, 0);
   } finally {
     await context.cleanup();
@@ -299,7 +299,7 @@ test("browse rejects stale tokens after the active session changes and can close
       kind: "browse_refresh",
       token
     });
-    assert.equal(context.callbackAnswers.at(-1), "这个按钮已过期，请重新发送 /browse。");
+    assert.equal(context.callbackAnswers.at(-1), "This button has expired. Please resend /browse.");
 
     context.store.createSession({
       chatId: "chat-1",
@@ -343,7 +343,7 @@ test("browse keeps symlink entries non-navigable", async () => {
       entryIndex: 1
     });
 
-    assert.equal(context.callbackAnswers.at(-1), "Phase 1 暂不支持浏览符号链接。");
+    assert.equal(context.callbackAnswers.at(-1), "Phase 1 Symlink browsing is not supported yet.");
   } finally {
     await context.cleanup();
   }
@@ -366,7 +366,7 @@ test("pre-session browse can create a session from the current directory with co
       kind: "browse_use_current_dir",
       token
     });
-    assert.match(context.editedHtml.at(-1)?.html ?? "", /确认新建会话/u);
+    assert.match(context.editedHtml.at(-1)?.html ?? "", /Confirm New Session/u);
 
     await context.coordinator.handleBrowseCallback("cb-confirm-create", "chat-1", 1000, {
       kind: "browse_use_current_dir_confirm",
@@ -378,7 +378,7 @@ test("pre-session browse can create a session from the current directory with co
       await realpath(rootPath)
     );
     assert.deepEqual(context.deletedMessages, [77, 1000]);
-    assert.match(context.sentHtml.at(-1)?.html ?? "", /<b>已新建会话<\/b>/u);
+    assert.match(context.sentHtml.at(-1)?.html ?? "", /<b>Session Created<\/b>/u);
     assert.deepEqual(context.currentSessionCardCalls, [{ chatId: "chat-1", reason: "session_created" }]);
   } finally {
     await context.cleanup();

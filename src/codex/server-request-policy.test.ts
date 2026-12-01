@@ -66,7 +66,7 @@ test("telegram pack interpreter classifies allowlisted platform actions separate
       kind: "unsupported",
       errorCode: -32601,
       errorMessage: "Dynamic tool call is not supported by the active bridge pack: custom_platform_action",
-      userMessage: "Codex 发起了动态工具调用（custom_platform_action），但当前 bridge pack 仅声明了这些 dynamic tools：send_telegram_document, send_telegram_image。",
+      userMessage: "Codex issued a dynamic tool call (custom_platform_action), but the current bridge pack only declares these dynamic tools: send_telegram_document, send_telegram_image.",
       logDetail: "tool=custom_platform_action"
     }
   );

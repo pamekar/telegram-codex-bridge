@@ -330,7 +330,7 @@ test("pending interaction cards include the /hub hint", async () => {
       detail: null
     }, activeTurn as never);
 
-    assert.match(sentHtml[0]?.html ?? "", /如需查看或刷新 Hub，可发送 \/hub。/u);
+    assert.match(sentHtml[0]?.html ?? "", /Send \/hub to view or refresh the Hub\./u);
   } finally {
     await cleanup();
   }
@@ -387,7 +387,7 @@ test("answered and canceled interaction cards include the /hub hint", async () =
     }, activeTurn as never);
 
     await broker.handleServerRequestResolvedNotification("thread-1", "req-answered");
-    assert.match(editedHtml.at(-1)?.html ?? "", /如需查看或刷新 Hub，可发送 \/hub。/u);
+    assert.match(editedHtml.at(-1)?.html ?? "", /Send \/hub to view or refresh the Hub\./u);
 
     await broker.handleNormalizedServerRequest({
       id: "req-canceled",
@@ -424,7 +424,7 @@ test("answered and canceled interaction cards include the /hub hint", async () =
       cancelPending.interactionId
     );
 
-    assert.match(editedHtml.at(-1)?.html ?? "", /如需查看或刷新 Hub，可发送 \/hub。/u);
+    assert.match(editedHtml.at(-1)?.html ?? "", /Send \/hub to view or refresh the Hub\./u);
   } finally {
     await cleanup();
   }
