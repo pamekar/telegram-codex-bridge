@@ -61,6 +61,7 @@ interface RequestOptions {
 }
 
 const THREAD_HISTORY_REQUEST_TIMEOUT_MS = 15_000;
+const STARTUP_REQUEST_TIMEOUT_MS = 30_000;
 
 interface ThreadStartParams {
   cwd: string;
@@ -530,6 +531,9 @@ export class CodexAppServerClient {
 
   async initializeAndProbe(): Promise<void> {
     await this.start();
+    // Cold app-server startup can take longer than ordinary RPCs, especially
+    // when several bridge instances initialize against the same Codex home.
+    const startupOptions = { timeoutMs: Math.max(this.startupTimeoutMs, STARTUP_REQUEST_TIMEOUT_MS) };
     await this.request("initialize", {
       clientInfo: {
         name: "codex-telegram-bridge",
@@ -540,9 +544,9 @@ export class CodexAppServerClient {
           experimentalApi: true
         }
       } : {})
-    });
+    }, startupOptions);
     this.notify("initialized", {});
-    await this.request("thread/list", {});
+    await this.request("thread/list", { limit: 1 }, startupOptions);
     this.initialized = true;
   }
 
@@ -596,7 +600,9 @@ export class CodexAppServerClient {
       params.sortKey = options.sortKey;
     }
 
-    return await this.request<ThreadListResult>("thread/list", params);
+    return await this.request<ThreadListResult>("thread/list", params, {
+      timeoutMs: THREAD_HISTORY_REQUEST_TIMEOUT_MS
+    });
   }
 
   async readThread(threadId: string, includeTurns = false, options?: RequestOptions): Promise<ThreadReadResult> {

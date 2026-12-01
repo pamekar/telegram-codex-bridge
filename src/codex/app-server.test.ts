@@ -11,6 +11,62 @@ const testLogger: Logger = {
   error: async () => {}
 };
 
+test("startup survives a thread probe slower than the ordinary RPC deadline", async () => {
+  const client = new CodexAppServerClient("codex", "/tmp/app-server-startup.log", testLogger, 5);
+  const frames: Array<{ method: string; params: unknown }> = [];
+  const killSignals: string[] = [];
+  (client as any).child = {
+    stdin: {
+      write: (chunk: string, _encoding: string, callback?: (error?: Error | null) => void) => {
+        callback?.(null);
+        const frame = JSON.parse(chunk);
+        frames.push({ method: frame.method, params: frame.params });
+        if (frame.id === undefined) return;
+        const respond = () => {
+          (client as any).handleMessage(JSON.stringify({
+            id: frame.id,
+            result: frame.method === "thread/list" ? { data: [], nextCursor: null } : {}
+          }));
+        };
+        if (frame.method === "thread/list") setTimeout(respond, 20);
+        else queueMicrotask(respond);
+      }
+    },
+    kill: (signal: string) => { killSignals.push(signal); return true; }
+  };
+
+  await client.initializeAndProbe();
+
+  assert.deepEqual(frames.map((frame) => frame.method), ["initialize", "initialized", "thread/list"]);
+  assert.deepEqual(frames[2]?.params, { limit: 1 });
+  assert.equal(client.isRunning, true);
+  assert.deepEqual(killSignals, []);
+  await client.stop();
+});
+
+test("listing history survives the ordinary RPC deadline without killing the app-server", async () => {
+  const client = new CodexAppServerClient("codex", "/tmp/app-server-list.log", testLogger, 5);
+  const result = { data: [], nextCursor: null };
+  const killSignals: string[] = [];
+  (client as any).child = {
+    stdin: {
+      write: (chunk: string, _encoding: string, callback?: (error?: Error | null) => void) => {
+        callback?.(null);
+        const frame = JSON.parse(chunk);
+        setTimeout(() => {
+          (client as any).handleMessage(JSON.stringify({ id: frame.id, result }));
+        }, 20);
+      }
+    },
+    kill: (signal: string) => { killSignals.push(signal); return true; }
+  };
+
+  assert.deepEqual(await client.listThreads({ limit: 20 }), result);
+  assert.equal(client.isRunning, true);
+  assert.deepEqual(killSignals, []);
+  await client.stop();
+});
+
 test("buildThreadStartParams requests full-access sandbox", () => {
   assert.deepEqual(buildThreadStartParams({
     cwd: "/tmp/project",
