@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_OWNER="InDreamer"
-REPO_NAME="telegram-codex-bridge"
+REPO_OWNER="${CTB_REPO_OWNER:-pamekar}"
+REPO_NAME="${CTB_REPO_NAME:-telegram-codex-bridge}"
 REF="master"
 REF_TYPE="branch"
 PACK=""
@@ -136,9 +136,12 @@ fi
 if [[ -n "$PROJECT_SCAN_ROOTS" ]]; then
   INSTALL_CMD+=(--project-scan-roots "$PROJECT_SCAN_ROOTS")
 fi
-for pack_option in "${PACK_OPTIONS[@]}"; do
-  INSTALL_CMD+=(--pack-option "$pack_option")
-done
+# macOS ships Bash 3.2, where expanding an empty array under nounset fails.
+if [[ ${#PACK_OPTIONS[@]} -gt 0 ]]; then
+  for pack_option in "${PACK_OPTIONS[@]}"; do
+    INSTALL_CMD+=(--pack-option "$pack_option")
+  done
+fi
 
 env \
   CTB_INSTALL_SOURCE_KIND=github-archive \

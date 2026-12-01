@@ -9,8 +9,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$RepoOwner = "InDreamer"
-$RepoName = "telegram-codex-bridge"
+$RepoOwner = if ($env:CTB_REPO_OWNER) { $env:CTB_REPO_OWNER } else { "pamekar" }
+$RepoName = if ($env:CTB_REPO_NAME) { $env:CTB_REPO_NAME } else { "telegram-codex-bridge" }
 $WorkDir = $null
 
 function Get-ArchiveUrl {

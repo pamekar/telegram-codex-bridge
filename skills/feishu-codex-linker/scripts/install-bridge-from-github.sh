@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_OWNER="InDreamer"
-REPO_NAME="telegram-codex-bridge"
+REPO_OWNER="${CTB_REPO_OWNER:-pamekar}"
+REPO_NAME="${CTB_REPO_NAME:-telegram-codex-bridge}"
 REF="master"
 REF_TYPE="branch"
 PACK="feishu"
