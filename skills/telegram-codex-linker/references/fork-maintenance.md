@@ -126,7 +126,14 @@ reproducible. Check the fork's CI and verify the running revision after deployme
 
 For a retained clone, use `git pull --ff-only origin master`, review its changes,
 run the checks/build, and then run that checkout's installer during an idle window.
-`ctb update` rebuilds its retained checkout; it does **not** fetch Git by itself.
+The ordinary retained-checkout `ctb update` path rebuilds its retained source.
+For Linux installations opted into `sharedCheckout: true`, `ctb update` pulls
+`origin/master` with fast-forward only and installs one immutable release for all
+active instances using that installation. It rejects dirty or unpublished source,
+preserves private instance state and service definitions, and schedules restarts
+when each instance is idle. Inspect `restart-status.json` for pending restarts.
+The manifest records `sourceRoot` and `sourceRevision`; all installed source,
+runtime, helpers and dependencies follow one shared `current` release symlink.
 
 GitHub archive installs remember the repository owner, name, ref, and ref type in
 `install-manifest.json`. The fork's bootstrap defaults to `pamekar`, this repository,

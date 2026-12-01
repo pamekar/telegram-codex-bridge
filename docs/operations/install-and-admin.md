@@ -465,3 +465,29 @@ Operational effect:
 - the bridge should stop before entering the normal run loop
 - `ctb status` and `ctb doctor` should still surface the failure marker fields
 - operator should inspect the bootstrap log, read `state-store-open-failure.json`, and preserve the existing `bridge.db` for offline inspection
+
+## Shared checkout updates (Linux)
+
+An installation explicitly configured with `sharedCheckout: true` and a retained
+`sourceRoot` in its install manifest uses `scripts/update-shared-install.py` for
+`ctb update`. Its `origin` must point at the maintained fork. The updater pulls
+`origin/master` with fast-forward only, rejects dirty or unpublished source,
+installs locked dependencies, checks/tests/builds the published revision, and
+switches a shared `current` symlink to an immutable release. Source, runtime,
+helpers and dependencies all follow that same release. Private instance configs,
+SQLite databases, models and custom service definitions remain in place.
+
+All active systemd bridge services using that installation are discovered. A
+separate user service restarts each instance only when its sessions are idle,
+allowing the requesting bot to deliver its answer first. A configured shared
+voice worker is refreshed between recordings. `source_revision` in `ctb status`
+and `restart-status.json` distinguish the installed revision from pending process
+restarts. The shared updater is opt-in; ordinary archive installs continue to use
+their recorded repository/ref and standard installation flow.
+
+Local voice retains an emergency direct faster-whisper fallback when the shared
+worker is unreachable. The shared worker exits at its processing deadline if a
+native inference call stalls, allowing its supervisor to restart it. Transcription
+logs report the actual backend, duration and fallback reason without transcripts.
+The model picker queries the current Codex model catalog on each request; the
+bridge does not exclude model families using hardcoded version filters.

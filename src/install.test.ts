@@ -1791,3 +1791,18 @@ test("macOS start and restart keep a loaded LaunchAgent registered", { skip: pro
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("shared checkout updates delegate once without rewriting instance configuration", async () => {
+ const root = await mkdtemp(join(tmpdir(), "ctb-shared-update-"));
+ const paths = createTestPaths(root);
+ try {
+  await mkdir(paths.installRoot, { recursive: true });
+  await writeFile(paths.manifestPath, JSON.stringify({ version: "0.1.0", sourceRoot: "/retained/fork", sharedCheckout: true }));
+  const calls: unknown[] = [];
+  await updateBridge(paths, { runCommand: async (command, args) => {
+   calls.push({command,args}); return { exitCode: 0, stdout: "", stderr: "" };
+  }});
+  assert.deepEqual(calls, [{command:"python3",args:[join("/retained/fork", "scripts", "update-shared-install.py"),"--install-root",paths.installRoot,"--checkout","/retained/fork"]}]);
+  await assert.rejects(updateBridge(paths, { runCommand: async () => ({ exitCode: 1, stdout: "", stderr: "unpublished source" }) }), /unpublished source/);
+ } finally { await rm(root, { recursive: true, force: true }); }
+});

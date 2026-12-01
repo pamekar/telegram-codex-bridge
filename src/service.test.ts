@@ -4150,6 +4150,69 @@ test("status card clears stale subagent blocker text after the subagent resumes"
   }
 });
 
+test("repeated network retries update the runtime status without creating error cards or failing commands", async () => {
+  const { service, store, cleanup } = await createServiceContext();
+  const sent: string[] = [];
+  const edited: string[] = [];
+  let nextMessageId = 290;
+
+  try {
+    const session = authorizeChatWithSession(store, "chat-1");
+    (service as any).api = {
+      sendMessage: async (_chatId: string, text: string) => {
+        sent.push(text);
+        return createFakeTelegramMessage(nextMessageId++, text);
+      },
+      editMessageText: async (_chatId: string, messageId: number, text: string) => {
+        edited.push(text);
+        return createFakeTelegramMessage(messageId, text);
+      }
+    };
+    installRunningAppServer(service, "thread-retry", "turn-retry");
+    await withMockedNow("2026-03-10T10:00:00.000Z", async () => {
+      await (service as any).startRealTurn("chat-1", session, "Do the work");
+    });
+    const context = { threadId: "thread-retry", turnId: "turn-retry" };
+    await withMockedNow("2026-03-10T10:00:03.000Z", async () => {
+      await (service as any).handleAppServerNotification("turn/started", context);
+      await (service as any).handleAppServerNotification("item/started", {
+        ...context, item: { id: "cmd-1", type: "commandExecution", title: "pnpm test" }
+      });
+    });
+    for (let retry = 0; retry < 3; retry++) {
+      await withMockedNow(`2026-03-10T10:00:${10 + retry * 3}.000Z`, async () => {
+        await (service as any).handleAppServerNotification("error", {
+          ...context, error: { message: "Reconnecting... waiting for network" }, willRetry: true
+        });
+      });
+    }
+
+    const activeTurn = (service as any).turnCoordinator.activeTurnsBySessionId.get(session.sessionId);
+    assert.equal(activeTurn.tracker.getStatus().turnStatus, "running");
+    assert.equal(activeTurn.tracker.getStatus().errorState, null);
+    assert.equal(activeTurn.statusCard.commandOrder[0]?.status, "running");
+    assert.equal(activeTurn.errorCards.length, 0);
+    assert.equal(sent.some((text) => text.includes("Runtime error")), false);
+    assert.ok([...sent, ...edited].some((text) => /Reconnecting/u.test(text)), [...sent, ...edited].join("\n"));
+
+    await (service as any).handleAppServerNotification("item/agentMessage/delta", {
+      ...context, itemId: "msg-1", delta: "Back online"
+    });
+    assert.equal(activeTurn.tracker.getStatus().latestProgress, null);
+    assert.equal(store.getSessionById(session.sessionId)?.status, "running");
+
+    await (service as any).handleAppServerNotification("error", {
+      ...context, error: { message: "Reconnecting... waiting for network" }, willRetry: false
+    });
+    assert.equal(activeTurn.tracker.getStatus().turnStatus, "failed");
+    assert.equal(activeTurn.statusCard.commandOrder[0]?.status, "failed");
+    assert.equal(activeTurn.errorCards.length, 1);
+    assert.ok(sent.some((text) => text.includes("Runtime error")));
+  } finally {
+    await cleanup();
+  }
+});
+
 test("runtime errors create a separate error card without polluting the status card", async () => {
   const { service, store, cleanup } = await createServiceContext();
   const sent: Array<{ messageId: number; text: string; parseMode?: string }> = [];
@@ -8190,11 +8253,11 @@ test("model command keeps small model lists on one page and supports two-step mo
     assert.match(sent[0]?.text ?? "", /Configured: gpt-5 \+ Medium/u);
     assert.match(sent[0]?.text ?? "", /Effective: gpt-5 \+ Medium/u);
     assert.match(sent[0]?.text ?? "", /Page 1\/1/u);
-    assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.length, 9);
+    assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.length, 10);
     assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.[1]?.[0]?.text, "GPT-5 [configured/effective]");
     assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.[6]?.[0]?.text, "GPT-4.1 nano");
-    assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.[7]?.[0]?.text, "GPT-6.1 Sol");
-    assert.doesNotMatch(JSON.stringify(sent[0]?.options?.replyMarkup), /gpt-5\.6/i);
+    assert.equal(sent[0]?.options?.replyMarkup?.inline_keyboard?.[8]?.[0]?.text, "GPT-6.1 Sol");
+    assert.match(JSON.stringify(sent[0]?.options?.replyMarkup), /GPT-5\.6/i);
 
     await (service as any).handleCallback({
       id: "cb-model-pick-gpt-6.1-sol",
@@ -8205,13 +8268,12 @@ test("model command keeps small model lists on one page and supports two-step mo
         date: 0,
         text: sent[0]?.text ?? ""
       },
-      data: getCallbackData(sent[0], 7, 0)
+      data: getCallbackData(sent[0], 8, 0)
     });
     assert.equal(store.getActiveSession("1")?.selectedModel, "gpt-6.1-sol");
 
     await (service as any).routeCommand("1", "model", "gpt-5.6-sol");
-    assert.equal(store.getActiveSession("1")?.selectedModel, "gpt-6.1-sol");
-    assert.match(sent.at(-1)?.text ?? "", /Model not found/u);
+    assert.equal(store.getActiveSession("1")?.selectedModel, "gpt-5.6-sol");
 
     await (service as any).handleCallback({
       id: "cb-model-pick-o3",
@@ -10141,7 +10203,7 @@ process.stdout.write(JSON.stringify({ text: "Configured voice worker is reachabl
 
   try {
     const result = await (service as any).richInputAdapter.transcribeVoiceLocally("/tmp/test-voice.ogg");
-    assert.deepEqual(result, { transcript: "Configured voice worker is reachable.", source: "local" });
+    assert.deepEqual(result, { transcript: "Configured voice worker is reachable.", source: "parakeet" });
   } finally {
     await cleanup();
     await rm(root, { recursive: true, force: true });

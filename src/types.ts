@@ -246,6 +246,8 @@ export interface ChatBindingRow extends PlatformBindingRef {
 }
 
 export interface InstallManifest {
+  sharedCheckout?: boolean;
+  sourceRevision?: string;
   version: string;
   sourceRoot: string | null;
   installedAt: string;

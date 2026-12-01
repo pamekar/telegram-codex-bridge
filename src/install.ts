@@ -1167,6 +1167,8 @@ export async function getStatus(paths: BridgePaths, deps: InstallDependencies = 
     `task_scheduler_task_to_run=${taskSchedulerStatus?.taskToRun ?? "unknown"}`,
     `version=${manifest?.version ?? "unknown"}`,
     `installed_at=${manifest?.installedAt ?? "unknown"}`,
+    `source_revision=${manifest?.sourceRevision ?? "unknown"}`,
+    `shared_checkout=${manifest?.sharedCheckout ?? false}`,
     `state_dir_present=${stateExists}`,
     `state_store_open=${stateStoreOpen}`,
     `active_session=${activeSessionSummary}`,
@@ -1345,6 +1347,13 @@ export async function updateBridge(
   const manifest = await readInstallManifest(paths);
   if (!manifest) {
     throw new Error("update requires an existing install manifest; reinstall first");
+  }
+
+  if (manifest.sharedCheckout && manifest.sourceRoot) {
+    const result = await run("python3", [join(manifest.sourceRoot, "scripts", "update-shared-install.py"),
+      "--install-root", paths.installRoot, "--checkout", manifest.sourceRoot]);
+    if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout || "shared update failed");
+    return;
   }
 
   const config = await loadConfig(paths);

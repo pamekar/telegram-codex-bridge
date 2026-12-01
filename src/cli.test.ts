@@ -49,7 +49,8 @@ test("cli perf report renders the recent perf summary", async () => {
         cwd: repoRoot,
         env: {
           ...process.env,
-          HOME: homeDir
+          HOME: homeDir,
+          CTB_INSTANCE: ""
         }
       }
     );
@@ -99,6 +100,7 @@ test("cli web readonly refuses to start without token", async () => {
         env: {
           ...process.env,
           HOME: homeDir,
+          CTB_INSTANCE: "",
           CTB_WEB_READONLY_TOKEN: ""
         }
       }
