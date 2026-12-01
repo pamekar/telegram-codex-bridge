@@ -10119,6 +10119,35 @@ test("bare rollback command opens a target picker and confirms rollback from thr
   }
 });
 
+test("voice input uses the configured local worker executable and Parakeet model", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ctb-local-voice-worker-"));
+  const workerPath = join(root, "worker with spaces");
+  const modelPath = join(root, "custom parakeet model");
+  await writeFile(workerPath, `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args[1] !== "parakeet" || args[args.indexOf("--model-dir") + 1] !== ${JSON.stringify(modelPath)}) {
+  process.stderr.write("Configured Parakeet model was not forwarded");
+  process.exit(1);
+}
+process.stdout.write(JSON.stringify({ text: "Configured voice worker is reachable." }));
+`, { mode: 0o700 });
+  const { service, cleanup } = await createServiceContext({}, {
+    ...testConfig,
+    voiceInputEnabled: true,
+    voiceTranscriptionProvider: "parakeet",
+    voiceLocalTranscribeBin: workerPath,
+    voiceParakeetModel: modelPath
+  });
+
+  try {
+    const result = await (service as any).richInputAdapter.transcribeVoiceLocally("/tmp/test-voice.ogg");
+    assert.deepEqual(result, { transcript: "Configured voice worker is reachable.", source: "local" });
+  } finally {
+    await cleanup();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("voice messages report disabled input when the feature flag is off", async () => {
   const { service, store, cleanup } = await createServiceContext();
   const sent: string[] = [];

@@ -553,6 +553,8 @@ export class BridgeService {
       config: {
         voiceInputEnabled: this.config.voiceInputEnabled,
         voiceTranscriptionProvider: this.config.voiceTranscriptionProvider ?? "auto",
+        voiceLocalTranscribeBin: this.config.voiceLocalTranscribeBin ?? "local-transcribe",
+        voiceParakeetModel: this.config.voiceParakeetModel ?? "",
         voiceWhisperPythonBin: this.config.voiceWhisperPythonBin ?? "python3",
         voiceWhisperModel: this.config.voiceWhisperModel ?? "small",
         voiceWhisperLanguage: this.config.voiceWhisperLanguage ?? "en",
