@@ -55,6 +55,11 @@ interface PendingRequest {
   timer: NodeJS.Timeout;
 }
 
+interface ResumeThreadOptions extends RequestOptions {
+  excludeTurns?: boolean;
+  historyTurnIds?: readonly string[];
+}
+
 interface RequestOptions {
   timeoutMs?: number;
   terminateOnTimeout?: boolean;
@@ -559,13 +564,70 @@ export class CodexAppServerClient {
     return await this.request<ThreadStartResult>("thread/start", buildThreadStartParams(options));
   }
 
-  async resumeThread(threadId: string, options?: RequestOptions): Promise<ThreadResumeResult> {
-    return await this.request<ThreadResumeResult>("thread/resume", {
-      threadId
+  async resumeThread(threadId: string, options?: ResumeThreadOptions): Promise<ThreadResumeResult> {
+    const resumed = await this.request<ThreadResumeResult>("thread/resume", {
+      threadId,
+      excludeTurns: true
     }, {
       timeoutMs: options?.timeoutMs ?? THREAD_HISTORY_REQUEST_TIMEOUT_MS,
       terminateOnTimeout: options?.terminateOnTimeout ?? true
     });
+    if (options?.excludeTurns !== true) {
+      resumed.thread.turns = await this.readStoredTurns(threadId, options);
+    }
+    return resumed;
+  }
+
+  async readStoredTurns(threadId: string, options: ResumeThreadOptions = {}): Promise<ThreadResumeResult["thread"]["turns"]> {
+    type HistoryTurn = ThreadResumeResult["thread"]["turns"][number];
+    const wanted = options.historyTurnIds ? new Set(options.historyTurnIds) : null;
+    const turnsById = new Map<string, HistoryTurn>();
+    const cursors = new Set<string>();
+    const requestOptions = {
+      timeoutMs: options.timeoutMs ?? THREAD_HISTORY_REQUEST_TIMEOUT_MS,
+      // A failed history read must not stop an otherwise healthy runtime.
+      terminateOnTimeout: false
+    };
+    let cursor: string | null | undefined;
+    do {
+      const page = await this.request<{ data: Array<Omit<HistoryTurn, "items">>; nextCursor: string | null }>("thread/turns/list", {
+        threadId, limit: 50, sortDirection: "desc", itemsView: "notLoaded",
+        ...(cursor ? { cursor } : {})
+      }, requestOptions);
+      if (!Array.isArray(page.data)) {
+        throw new Error("Invalid turn history page");
+      }
+      for (const turn of page.data) {
+        if (!turnsById.has(turn.id)) turnsById.set(turn.id, { ...turn, items: [] });
+      }
+      if (wanted && [...wanted].every(id => turnsById.has(id))) break;
+      cursor = page.nextCursor;
+      if (cursor && cursors.has(cursor)) throw new Error("Repeated turn history cursor");
+      if (cursor) cursors.add(cursor);
+    } while (cursor);
+    const turns = [...turnsById.values()].reverse();
+    for (const turn of turns) {
+      if (wanted && !wanted.has(turn.id)) continue;
+      let itemCursor: string | null | undefined;
+      const itemCursors = new Set<string>();
+      do {
+        const page = await this.request<{
+          data: Array<{ turnId: string; item: HistoryTurn["items"][number] | null }>;
+          nextCursor: string | null;
+        }>("thread/items/list", {
+          threadId, turnId: turn.id, limit: 50, sortDirection: "asc",
+          ...(itemCursor ? { cursor: itemCursor } : {})
+        }, requestOptions);
+        if (!Array.isArray(page.data)) throw new Error("Invalid item history page");
+        for (const entry of page.data) {
+          if (entry.turnId === turn.id && entry.item) turn.items.push(entry.item);
+        }
+        itemCursor = page.nextCursor;
+        if (itemCursor && itemCursors.has(itemCursor)) throw new Error("Repeated item history cursor");
+        if (itemCursor) itemCursors.add(itemCursor);
+      } while (itemCursor);
+    }
+    return turns;
   }
 
   async archiveThread(threadId: string): Promise<void> {

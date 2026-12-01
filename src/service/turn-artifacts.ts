@@ -37,7 +37,9 @@ export async function extractTurnArtifactsFromHistory(
     preferredTurnId?: string | null;
   }
 ): Promise<TurnArtifactsFromHistory> {
-  const resumed = await appServer.resumeThread(threadId);
+  const resumed = await appServer.resumeThread(threadId, options?.allowReviewFallback ? undefined : {
+    historyTurnIds: [turnId, ...(options?.preferredTurnId ? [options.preferredTurnId] : [])]
+  });
   const knownReviewTurnIdsAtStart = new Set(options?.knownReviewTurnIdsAtStart ?? []);
   const targetTurn = resumed.thread.turns.find((turn) => turn.id === turnId) ?? null;
   const preferredTurnCandidate = options?.preferredTurnId

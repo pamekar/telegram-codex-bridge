@@ -602,7 +602,7 @@ export class TurnCoordinator {
       source = "active_turn";
     } else if (session.threadId) {
       try {
-        const resumed = await this.deps.getAppServer()?.resumeThread(session.threadId);
+        const resumed = await this.deps.getAppServer()?.resumeThread(session.threadId, { excludeTurns: true });
         if (resumed) {
           baseModel = resumed.model ?? null;
           baseReasoningEffort = resumed.reasoningEffort ?? resumed.thread.reasoningEffort ?? null;
@@ -666,7 +666,7 @@ export class TurnCoordinator {
     }
 
     try {
-      const resumed = await appServer.resumeThread(session.threadId);
+      const resumed = await appServer.resumeThread(session.threadId, { excludeTurns: true });
       store.syncSessionTitleFromThread(session.threadId, {
         name: resumed.thread.name,
         preview: resumed.thread.preview
