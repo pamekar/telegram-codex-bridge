@@ -732,15 +732,16 @@ async function getLaunchdServiceState(): Promise<string> {
   return "loaded";
 }
 
-async function startLaunchAgent(paths: BridgePaths): Promise<void> {
+async function startLaunchAgent(paths: BridgePaths, restart = false): Promise<void> {
   const domain = launchctlDomain();
-  if (await isLaunchAgentLoaded()) {
-    await callLaunchctl(["bootout", domain, paths.launchAgentPath], true);
+  if (!await isLaunchAgentLoaded()) {
+    await callLaunchctl(["bootstrap", domain, paths.launchAgentPath]);
   }
 
-  await callLaunchctl(["bootstrap", domain, paths.launchAgentPath]);
   await callLaunchctl(["enable", launchctlServiceTarget()]);
-  await callLaunchctl(["kickstart", "-k", launchctlServiceTarget()]);
+  // Keep the job registered: bootout can kill a bridge-owned caller before it
+  // can bootstrap again. launchd owns the complete kickstart restart request.
+  await callLaunchctl(["kickstart", ...(restart ? ["-k"] : []), launchctlServiceTarget()]);
 }
 
 async function stopLaunchAgent(paths: BridgePaths): Promise<void> {
@@ -1033,7 +1034,7 @@ export async function installBridge(
       await callSystemctl(["enable", "--now", SYSTEMD_SERVICE_NAME]);
     }
   } else if (serviceManager === "launchd") {
-    await startLaunchAgent(paths);
+    await startLaunchAgent(paths, true);
   } else if (serviceManager === "task_scheduler") {
     await registerTaskSchedulerTask(paths);
     await startTaskSchedulerTask(paths);
@@ -1307,7 +1308,7 @@ export async function restartService(paths: BridgePaths): Promise<void> {
   }
 
   if (serviceManager === "launchd") {
-    await startLaunchAgent(paths);
+    await startLaunchAgent(paths, true);
     return;
   }
 

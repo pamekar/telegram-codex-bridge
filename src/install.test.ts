@@ -16,6 +16,8 @@ import {
   listPendingAuthorizations,
   prepareRelease,
   runDoctor,
+  restartService,
+  startService,
   uninstallBridge,
   updateBridge
 } from "./install.js";
@@ -1726,6 +1728,35 @@ test("runDoctor prints archive drift diagnostics when readiness is otherwise hea
 
     assert.match(output, /archive_drift_count=1/u);
     assert.match(output, /archive_drift_1=remote_archived_local_visible \| session=session-1 \| thread=thread-1/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("macOS start and restart keep a loaded LaunchAgent registered", { skip: process.platform !== "darwin" }, async () => {
+  const root = await mkdtemp(join(tmpdir(), "ctb-launchd-restart-"));
+  const paths = createTestPaths(root);
+  const binDir = join(root, "bin");
+  const logPath = join(root, "launchctl.log");
+  try {
+    await mkdir(binDir, { recursive: true });
+    await writeExecutableFixture(binDir, "launchctl", {
+      posix: '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CTB_TEST_LAUNCH_LOG"\nif [[ "$1" == "print" && "$CTB_TEST_LAUNCH_LOADED" == "0" ]]; then exit 113; fi\nexit 0\n',
+      win32: ""
+    });
+    for (const loaded of ["1", "0"]) {
+      for (const restart of [false, true]) {
+        await writeFile(logPath, "");
+        await withEnvironment({ PATH: extendPath(binDir), CTB_TEST_LAUNCH_LOG: logPath, CTB_TEST_LAUNCH_LOADED: loaded }, async () => {
+          await (restart ? restartService(paths) : startService(paths));
+        });
+        const commands = (await readFile(logPath, "utf8")).trim().split("\n");
+        assert.ok(commands.every(command => !command.startsWith("bootout")), commands.join("\n"));
+        assert.equal(commands.filter(command => command.startsWith("bootstrap")).length, loaded === "0" ? 1 : 0);
+        const target = `gui/${process.getuid!()}/com.codex.telegram-bridge`;
+        assert.deepEqual(commands.slice(-2), [`enable ${target}`, `kickstart ${restart ? "-k " : ""}${target}`]);
+      }
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
