@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { realpathSync } from "node:fs";
 import type { LocalVoiceConfig } from "../config.js";
 
 const runPython = promisify(execFile);
@@ -17,8 +18,42 @@ print(json.dumps({"text": " ".join(segment.text.strip() for segment in segments)
 export async function transcribeLocalVoice(
   audioPath: string,
   config: LocalVoiceConfig,
-  run: LocalVoiceRunner = runPython
+  run: LocalVoiceRunner = runPython,
+  onProgress?: (progress: { processedSeconds: number; totalSeconds: number }) => Promise<void>
 ): Promise<string> {
+  let canonicalAudioPath = audioPath;
+  if (onProgress) {
+    try { canonicalAudioPath = realpathSync(audioPath); } catch { /* The runner reports unavailable files. */ }
+  }
+  let finished = false;
+  let polling = false;
+  const timer = config.voiceTranscriptionProvider === "parakeet" && onProgress ? setInterval(() => {
+    if (polling) return;
+    polling = true;
+    void run(config.voiceLocalTranscribeBin || "local-transcribe", ["--backend", "parakeet", "--check", "--json"],
+      { timeout: 2000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" })
+      .then(async ({ stdout }) => {
+        const active = JSON.parse(stdout).active;
+        if (!finished && active?.audio === canonicalAudioPath && Number.isFinite(active.processed_seconds) && active.total_seconds > 0) {
+          await onProgress({ processedSeconds: active.processed_seconds, totalSeconds: active.total_seconds });
+        }
+      }).catch(() => {}).finally(() => { polling = false; });
+  }, 15_000) : null;
+  timer?.unref?.();
+  try {
+    return await transcribeWithFallback(audioPath, config, run);
+  } finally {
+    finished = true;
+    if (timer) clearInterval(timer);
+  }
+}
+
+async function transcribeWithFallback(
+  audioPath: string,
+  config: LocalVoiceConfig,
+  run: LocalVoiceRunner
+): Promise<string> {
+  const deadline = Date.now() + 180_000;
   let parakeetFailure: unknown;
   if (config.voiceTranscriptionProvider === "parakeet") {
     const args = ["--backend", "parakeet", "--json"];
@@ -29,12 +64,16 @@ export async function transcribeLocalVoice(
         { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" });
       return parseTranscript(stdout, config, "Parakeet");
     } catch (error) {
+      const failure = error as { killed?: boolean; code?: string };
+      if (failure.killed || failure.code === "ETIMEDOUT" || /timed out|processing deadline/iu.test(String(error))) {
+        throw new Error("Local transcription exceeded the three-minute processing limit. Please split the recording into shorter parts.", { cause: error });
+      }
       // Retry through the same worker, which keeps faster-whisper loaded too.
       parakeetFailure = error;
     }
   }
   try {
-    return await transcribeWhisper(audioPath, config, run);
+    return await transcribeWhisper(audioPath, config, run, Math.max(1, deadline - Date.now()));
   } catch (error) {
     if (parakeetFailure) {
       throw new Error(`Parakeet failed (${parakeetFailure}); faster-whisper fallback failed (${error})`, { cause: error });
@@ -43,7 +82,7 @@ export async function transcribeLocalVoice(
   }
 }
 
-async function transcribeWhisper(audioPath: string, config: LocalVoiceConfig, run: LocalVoiceRunner): Promise<string> {
+async function transcribeWhisper(audioPath: string, config: LocalVoiceConfig, run: LocalVoiceRunner, timeoutMs: number): Promise<string> {
   let stdout: string;
   try {
     const workerMode = config.voiceTranscriptionProvider === "parakeet";
@@ -52,7 +91,7 @@ async function transcribeWhisper(audioPath: string, config: LocalVoiceConfig, ru
         ...(config.voiceWhisperModel && config.voiceWhisperModel !== "small" ? ["--model-dir", config.voiceWhisperModel] : []), audioPath]
       : ["-c", TRANSCRIBE_SCRIPT, audioPath, config.voiceWhisperModel || "small", config.voiceWhisperLanguage ?? "en"];
     ({ stdout } = await run(workerMode ? (config.voiceLocalTranscribeBin || "local-transcribe") : (config.voiceWhisperPythonBin || "python3"), args,
-      { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" }));
+      { timeout: timeoutMs, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" }));
   } catch (error) {
     const failure = error as { killed?: boolean; code?: string | number };
     throw new Error(failure.killed

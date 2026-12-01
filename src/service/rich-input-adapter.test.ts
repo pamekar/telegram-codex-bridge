@@ -8,13 +8,86 @@ import type { BridgeConfig } from "../config.js";
 import type { Logger } from "../logger.js";
 import type { BridgePaths } from "../paths.js";
 import { BridgeStateStore } from "../state/store.js";
-import { RichInputAdapter } from "./rich-input-adapter.js";
+import { getTranscribableVoice, isOpusAudioDocument, RichInputAdapter } from "./rich-input-adapter.js";
+import type { TelegramMessage } from "../telegram/api.js";
 
 const testLogger: Logger = {
   info: async () => {},
   warn: async () => {},
   error: async () => {}
 };
+
+test("WhatsApp Opus attachments are detected by filename or Ogg/Opus MIME type", () => {
+  for (const file of [
+    { file_id: "1", file_name: "PTT-20261027-WA0001.OPUS", mime_type: "application/octet-stream" },
+    { file_id: "2", mime_type: "audio/opus" },
+    { file_id: "3", mime_type: "audio/ogg; codecs=opus" },
+    { file_id: "4", mime_type: " Audio/Opus ; codecs=opus" }
+  ]) assert.equal(isOpusAudioDocument(file), true);
+  assert.equal(isOpusAudioDocument(undefined), false);
+  assert.equal(isOpusAudioDocument({ file_id: "pdf", file_name: "report.pdf", mime_type: "application/pdf" }), false);
+  assert.equal(isOpusAudioDocument({ file_id: "music", file_name: "song.mp3", mime_type: "audio/mpeg" }), false);
+});
+
+test("WhatsApp Opus documents and audio use the voice transcription queue", async () => {
+  for (const field of ["document", "audio"] as const) {
+    const { adapter, store, sentMessages, startTextTurns, cleanup } = await createAdapterContext({
+      config: { ...testConfig, voiceInputEnabled: true, voiceTranscriptionProvider: "parakeet" },
+      api: {
+        getFile: async (fileId: string) => {
+          assert.equal(fileId, "whatsapp-opus");
+          return { file_id: fileId, file_path: "documents/file_1.opus" };
+        },
+        downloadFile: async (_id: string, target: string) => { await writeFile(target, "audio fixture"); return target; }
+      }
+    });
+    try {
+      const session = authorizeChatWithSession(store, "1");
+      (adapter as any).transcribeVoiceLocally = async (path: string) => {
+        assert.match(path, /\.opus$/u);
+        return { transcript: "Please check the project status.", source: "local" };
+      };
+      const message: TelegramMessage = {
+        message_id: 100, chat: { id: 1, type: "private" }, date: 0,
+        [field]: { file_id: "whatsapp-opus", duration: 4, file_name: "PTT-20261027-WA0001.opus", mime_type: "audio/ogg" }
+      };
+      assert.equal(getTranscribableVoice(message)?.file_id, "whatsapp-opus");
+      await adapter.handleVoiceMessage("1", message);
+      await (adapter as any).voiceTaskQueue;
+      assert.ok(sentMessages.some(message => message.text === "Voice transcription: Please check the project status."));
+      assert.deepEqual(startTextTurns, [{ chatId: "1", sessionId: session.sessionId, text: "Please check the project status.", transcript: "Please check the project status." }]);
+    } finally { await cleanup(); }
+  }
+});
+
+test("ordinary Telegram voice notes remain transcribable", () => {
+  const voice = { file_id: "telegram-voice", duration: 3 };
+  assert.equal(getTranscribableVoice({ message_id: 1, chat: { id: 1, type: "private" }, date: 0, voice }), voice);
+});
+
+test("long voice transcripts are delivered in bounded messages without losing text", async () => {
+  const transcript = "A longer recording needs every word preserved. ".repeat(200);
+  const { adapter, store, sentMessages, startTextTurns, cleanup } = await createAdapterContext({
+    config: { ...testConfig, voiceInputEnabled: true, voiceTranscriptionProvider: "parakeet" },
+    api: {
+      getFile: async () => ({ file_id: "long-voice", file_path: "voice.opus" }),
+      downloadFile: async (_id: string, target: string) => { await writeFile(target, "fixture"); return target; }
+    }
+  });
+  try {
+    authorizeChatWithSession(store, "1");
+    (adapter as any).transcribeVoiceLocally = async () => ({ transcript, source: "local" });
+    await adapter.handleVoiceMessage("1", {
+      message_id: 1, chat: { id: 1, type: "private" }, date: 0, voice: { file_id: "long-voice", duration: 240 }
+    });
+    await (adapter as any).voiceTaskQueue;
+    const messages = sentMessages.filter(message => message.text.startsWith("Voice transcription"));
+    assert.ok(messages.length > 1);
+    assert.ok(messages.every(message => message.text.length <= 4096));
+    assert.equal(messages.map(message => message.text.replace(/^Voice transcription(?: \(continued\))?: /u, "")).join(""), transcript);
+    assert.equal(startTextTurns[0]?.text, transcript);
+  } finally { await cleanup(); }
+});
 
 const testConfig: BridgeConfig = {
   activePack: "telegram",

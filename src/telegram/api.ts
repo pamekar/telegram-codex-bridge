@@ -47,6 +47,10 @@ export interface TelegramDocument {
   file_size?: number;
 }
 
+export interface TelegramAudio extends TelegramDocument {
+  duration: number;
+}
+
 export interface TelegramMessage {
   message_id: number;
   from?: TelegramUser;
@@ -56,6 +60,7 @@ export interface TelegramMessage {
   caption?: string;
   photo?: TelegramPhotoSize[];
   document?: TelegramDocument;
+  audio?: TelegramAudio;
   voice?: TelegramVoice;
   bridgeMedia?: BridgeInboundMedia[];
 }

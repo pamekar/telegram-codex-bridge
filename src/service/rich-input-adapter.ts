@@ -12,7 +12,7 @@ import type { Logger } from "../logger.js";
 import type { BridgePaths } from "../paths.js";
 import { commandExists, runCommand } from "../process.js";
 import type { BridgeStateStore } from "../state/store.js";
-import type { TelegramApi, TelegramInlineKeyboardMarkup, TelegramMessage } from "../telegram/api.js";
+import type { TelegramApi, TelegramDocument, TelegramInlineKeyboardMarkup, TelegramMessage } from "../telegram/api.js";
 import { buildBridgeCommandReplyMarkup } from "../telegram/ui.js";
 import type { SessionRow } from "../types.js";
 import { normalizeAndTruncate, normalizeWhitespace, splitStructuredInputCommand, truncateText } from "../util/text.js";
@@ -38,6 +38,21 @@ const TEXTUAL_ATTACHMENT_EXTENSIONS = new Set([
 const TEXTUTIL_ATTACHMENT_EXTENSIONS = new Set([
   ".doc", ".docx", ".rtf", ".rtfd", ".odt", ".html", ".htm", ".webarchive"
 ]);
+
+export function isOpusAudioDocument(document: TelegramDocument | undefined): boolean {
+  if (!document) return false;
+  const mimeType = document.mime_type?.split(";", 1)[0]?.trim().toLowerCase();
+  return extname(document.file_name ?? "").toLowerCase() === ".opus"
+    || mimeType === "audio/opus"
+    || mimeType === "audio/ogg";
+}
+
+export function getTranscribableVoice(message: TelegramMessage) {
+  // WhatsApp exports can arrive as documents or audio instead of Telegram voice notes.
+  return message.voice
+    ?? (isOpusAudioDocument(message.audio) ? message.audio : undefined)
+    ?? (isOpusAudioDocument(message.document) ? message.document : undefined);
+}
 
 interface PendingRichInputComposer {
   sessionId: string;
@@ -362,7 +377,7 @@ export class RichInputAdapter {
       return;
     }
 
-    const voice = message.voice;
+    const voice = getTranscribableVoice(message);
     if (!voice) {
       return;
     }
@@ -571,7 +586,7 @@ export class RichInputAdapter {
       let transcription: VoiceTranscriptionResult | null = null;
       if (this.deps.config.voiceTranscriptionProvider === "faster-whisper" || this.deps.config.voiceTranscriptionProvider === "parakeet") {
         try {
-          transcription = await this.transcribeVoiceLocally(localVoicePath);
+          transcription = await this.transcribeVoiceLocally(localVoicePath, task.chatId);
         } catch (error) {
           await this.deps.logger.warn("local voice transcription failed", {
             chatId: task.chatId, sessionId: session.sessionId, error: `${error}`
@@ -612,7 +627,12 @@ export class RichInputAdapter {
         return;
       }
 
-      await this.deps.safeSendMessage(task.chatId, `Voice transcription: ${transcription.transcript}`);
+      // Keep long recordings deliverable within Telegram's per-message limit.
+      const characters = Array.from(transcription.transcript);
+      for (let offset = 0; offset < characters.length; offset += 3500) {
+        const label = offset === 0 ? "Voice transcription: " : "Voice transcription (continued): ";
+        await this.deps.safeSendMessage(task.chatId, label + characters.slice(offset, offset + 3500).join(""));
+      }
       await this.submitVoiceTranscript(task.chatId, currentSession, transcription.transcript);
     } catch (error) {
       await this.deps.logger.warn("voice message handling failed", {
@@ -764,8 +784,15 @@ export class RichInputAdapter {
     return true;
   }
 
-  private async transcribeVoiceLocally(localVoicePath: string): Promise<VoiceTranscriptionResult> {
-    return { transcript: await transcribeLocalVoice(localVoicePath, this.deps.config), source: "local" };
+  private async transcribeVoiceLocally(localVoicePath: string, chatId: string): Promise<VoiceTranscriptionResult> {
+    return {
+      transcript: await transcribeLocalVoice(localVoicePath, this.deps.config, undefined, async (progress) => {
+        const percent = Math.min(99, Math.floor(progress.processedSeconds / progress.totalSeconds * 100));
+        await this.deps.safeSendMessage(chatId,
+          `Transcribing voice note: ${percent}% (${Math.round(progress.processedSeconds)}s of ${Math.round(progress.totalSeconds)}s).`);
+      }),
+      source: "local"
+    };
   }
 
   private async transcribeVoiceWithOpenAi(localVoicePath: string): Promise<VoiceTranscriptionResult> {

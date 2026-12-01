@@ -23,7 +23,7 @@ import {
 } from "./service/interaction-broker.js";
 import { MediaIngressService } from "./service/media-ingress.js";
 import { SafeMessenger } from "./service/safe-messenger.js";
-import { RichInputAdapter } from "./service/rich-input-adapter.js";
+import { getTranscribableVoice, RichInputAdapter } from "./service/rich-input-adapter.js";
 import { ProjectBrowserCoordinator } from "./service/project-browser-coordinator.js";
 import { RuntimeNoticeBroadcaster } from "./service/runtime-notice-broadcaster.js";
 import { RuntimeSurfaceController } from "./service/runtime-surface-controller.js";
@@ -1276,7 +1276,7 @@ export class BridgeService {
       return;
     }
 
-    if (message.voice) {
+    if (getTranscribableVoice(message)) {
       await this.richInputAdapter.handleVoiceMessage(chatId, message);
       return;
     }

@@ -78,3 +78,50 @@ test("local voice reports both failures if Parakeet and faster-whisper cannot tr
     throw new Error("worker unavailable");
   }), /Parakeet failed.*faster-whisper fallback failed/u);
 });
+
+test("Parakeet timeout stops without waiting through a second transcription timeout", async () => {
+  let calls = 0;
+  await assert.rejects(transcribeLocalVoice("voice.opus", { voiceTranscriptionProvider: "parakeet" }, async () => {
+    calls++;
+    throw Object.assign(new Error("timeout"), { killed: true });
+  }), /three-minute processing limit/u);
+  assert.equal(calls, 1);
+});
+
+test("fallback shares the original processing deadline", async (t) => {
+  let now = 1000;
+  t.mock.method(Date, "now", () => now);
+  const text = await transcribeLocalVoice("voice.opus", { voiceTranscriptionProvider: "parakeet" }, async (_bin, args, options) => {
+    if (args[1] === "parakeet") {
+      now += 60_000;
+      throw new Error("backend unavailable");
+    }
+    assert.equal(options.timeout, 120_000);
+    return { stdout: '{"text":"Recovered transcript."}' };
+  });
+  assert.equal(text, "Recovered transcript.");
+});
+
+test("worker progress is reported only for this recording and polling stops after completion", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let complete!: (value: { stdout: string }) => void;
+  const transcription = new Promise<{ stdout: string }>((resolve) => { complete = resolve; });
+  const progress: unknown[] = [];
+  let polls = 0;
+  const result = transcribeLocalVoice("/tmp/voice.opus", { voiceTranscriptionProvider: "parakeet" }, async (_bin, args) => {
+    if (!args.includes("--check")) return transcription;
+    polls++;
+    return { stdout: JSON.stringify({ active: { audio: polls === 1 ? "/tmp/other.opus" : "/tmp/voice.opus", processed_seconds: 60, total_seconds: 240 } }) };
+  }, async (value) => { progress.push(value); });
+  t.mock.timers.tick(15_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(progress, []);
+  t.mock.timers.tick(15_000);
+  await new Promise(setImmediate);
+  assert.deepEqual(progress, [{ processedSeconds: 60, totalSeconds: 240 }]);
+  complete({ stdout: '{"text":"Finished transcript."}' });
+  assert.equal(await result, "Finished transcript.");
+  t.mock.timers.tick(30_000);
+  await new Promise(setImmediate);
+  assert.equal(polls, 2);
+});

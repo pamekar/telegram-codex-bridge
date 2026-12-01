@@ -10184,6 +10184,44 @@ test("voice messages report disabled input when the feature flag is off", async 
   }
 });
 
+test("WhatsApp Opus files route to transcription before generic attachments", async () => {
+  for (const field of ["document", "audio"] as const) {
+    const { service, store, cleanup } = await createServiceContext();
+    try {
+      authorizeNumericChatWithSession(store, "1");
+      (service as any).api = {};
+      const received: unknown[] = [];
+      (service as any).richInputAdapter.handleVoiceMessage = async (_chatId: string, message: unknown) => { received.push(message); };
+      (service as any).mediaIngressService.resolveMessageMedia = async () => { assert.fail("Opus file reached generic attachment routing"); };
+      const message = {
+        message_id: 1, from: { id: 1, is_bot: false, first_name: "Tester" },
+        chat: { id: 1, type: "private" }, date: 0,
+        [field]: { file_id: "whatsapp-opus", duration: 4, file_name: "PTT-20261027-WA0001.opus", mime_type: "audio/ogg" }
+      };
+      await (service as any).handleMessage(message);
+      assert.deepEqual(received, [message]);
+    } finally { await cleanup(); }
+  }
+});
+
+test("ordinary documents retain generic attachment routing", async () => {
+  const { service, store, cleanup } = await createServiceContext();
+  try {
+    authorizeNumericChatWithSession(store, "1");
+    (service as any).api = {};
+    (service as any).richInputAdapter.handleVoiceMessage = async () => { assert.fail("PDF reached voice transcription"); };
+    let resolved = false;
+    (service as any).mediaIngressService.resolveMessageMedia = async () => { resolved = true; return { text: "", media: [] }; };
+    (service as any).richInputAdapter.handleInboundMediaEvent = async () => {};
+    await (service as any).handleMessage({
+      message_id: 1, from: { id: 1, is_bot: false, first_name: "Tester" },
+      chat: { id: 1, type: "private" }, date: 0,
+      document: { file_id: "pdf", file_name: "report.pdf", mime_type: "application/pdf" }
+    });
+    assert.equal(resolved, true);
+  } finally { await cleanup(); }
+});
+
 test("voice processing runs in the background so later commands are not blocked", async () => {
   const voiceEnabledConfig: BridgeConfig = {
     ...testConfig,
