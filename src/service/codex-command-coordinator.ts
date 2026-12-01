@@ -1031,8 +1031,8 @@ export class CodexCommandCoordinator {
   }
 
   private async fetchSelectableModels(): ReturnType<CodexCommandCoordinatorDeps["fetchAllModels"]> {
-    const models = await this.deps.fetchAllModels();
-    return models.filter((model) => !/^gpt-5\.6(?:-|$)/.test(model.id) && !/^gpt-5\.6(?:-|$)/.test(model.model));
+    // The active Codex account/runtime owns availability; do not hardcode model families.
+    return this.deps.fetchAllModels();
   }
 
   private async persistSessionModelSelection(

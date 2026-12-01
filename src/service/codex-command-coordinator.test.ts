@@ -174,9 +174,9 @@ async function createCoordinatorContext(options: {
     syncCurrentSessionCard: async (_chatId, reason) => {
       syncCurrentSessionCardReasons.push(reason);
     },
-    safeSendMessage: async (_chatId, text) => {
+    safeSendMessage: async (_chatId, text, replyMarkup) => {
       sentMessages.push(text);
-      sentMessageEntries.push({ text });
+      sentMessageEntries.push({ text, ...(replyMarkup !== undefined ? { replyMarkup } : {}) });
       return true;
     },
     safeSendHtmlMessage: async (_chatId, text) => {
@@ -521,4 +521,23 @@ test("CodexCommandCoordinator clear starts a replacement thread and archives the
   } finally {
     await cleanup();
   }
+});
+
+test("model picker follows live availability without a hardcoded family filter", async () => {
+ let calls = 0;
+ const model = (id: string) => ({ id, model: id, displayName: id, isDefault: false, hidden: false,
+   description: "Live runtime model", defaultReasoningEffort: "medium" as const,
+   supportedReasoningEfforts: [{ reasoningEffort: "medium" as const, description: "medium" }] });
+ const context = await createCoordinatorContext({ fetchAllModels: async () => {
+   calls++;
+   return calls === 1 ? [model("gpt-5.6")] : [model("future-runtime-model")];
+ }});
+ try {
+   authorizeChatWithSession(context.store, "1");
+   await context.coordinator.handleModel("1", "");
+   assert.match(JSON.stringify(context.sentMessageEntries.at(-1)?.replyMarkup), /gpt-5\.6/);
+   await context.coordinator.handleModel("1", "");
+   assert.match(JSON.stringify(context.sentMessageEntries.at(-1)?.replyMarkup), /future-runtime-model/);
+   assert.equal(calls, 2);
+ } finally { await context.cleanup(); }
 });
