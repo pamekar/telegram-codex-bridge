@@ -2923,3 +2923,28 @@ test("turn input source records persist across reopen", async () => {
     await cleanup();
   }
 });
+
+test("restart recovery unblocks the active session and queues English resend guidance", async () => {
+  const { store, cleanup } = await openStore();
+  try {
+    store.setUiLanguage("en");
+    store.upsertPendingAuthorization({ userId: "restart-user", chatId: "restart-chat", displayName: "Example" });
+    store.confirmPendingAuthorization(store.listPendingAuthorizations()[0]!);
+    const session = store.createSession({ chatId: "restart-chat", projectName: "Example", projectPath: "/tmp/example" });
+    store.setActiveSession("restart-chat", session.sessionId);
+    store.updateSessionStatus(session.sessionId, "running");
+    const notices = store.markRunningSessionsFailedWithNotices("bridge_restart");
+    assert.equal(store.listRunningSessions().length, 0);
+    assert.equal(store.getActiveSession("restart-chat")?.status, "failed");
+    assert.equal(notices.length, 1);
+    assert.match(notices[0]!.message, /send a new prompt now/);
+    assert.match(notices[0]!.message, /resend your last prompt/);
+    assert.doesNotMatch(notices[0]!.message, /\p{Script=Han}/u);
+    assert.equal(store.listRuntimeNotices("restart-chat").length, 1);
+    assert.equal(store.markRunningSessionsFailedWithNotices("bridge_restart").length, 0);
+    store.updateSessionStatus(session.sessionId, "running");
+    assert.equal(store.getActiveSession("restart-chat")?.status, "running");
+  } finally {
+    await cleanup();
+  }
+});

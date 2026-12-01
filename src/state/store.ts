@@ -470,7 +470,7 @@ export class BridgeStateStore {
           key: `restart:${session.sessionId}:${timestamp}`,
           chatId: session.chatId,
           type: "bridge_restart_recovery",
-          message: "Bridge service restarted. Running operation status unknown. Check session status and retry.",
+          message: "The bridge restarted during this operation. You can send a new prompt now; resend your last prompt if it did not finish.",
           createdAt: timestamp
         };
 
