@@ -363,6 +363,26 @@ test("local voice configuration survives install overrides and config writes", a
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("Parakeet is the default local voice provider and explicit providers remain selectable", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ctb-parakeet-default-test-"));
+  const paths = createTestPaths(root);
+  try {
+    await mkdir(paths.configRoot, { recursive: true });
+    await writeFile(paths.envPath, "TELEGRAM_BOT_TOKEN=test-token\nVOICE_INPUT_ENABLED=1\n");
+    const config = await loadConfig(paths);
+    assert.equal(config.voiceTranscriptionProvider, "parakeet");
+    assert.equal(config.shared.voiceTranscriptionProvider, "parakeet");
+    const overridden = withInstallOverrides(createBridgeConfig(root), {});
+    assert.equal(overridden.voiceTranscriptionProvider, "parakeet");
+    await writeConfig(paths, overridden);
+    assert.equal((await loadConfig(paths)).voiceTranscriptionProvider, "parakeet");
+    for (const provider of ["auto", "faster-whisper"]) {
+      await writeFile(paths.envPath, `TELEGRAM_BOT_TOKEN=test-token\nVOICE_TRANSCRIPTION_PROVIDER=${provider}\n`);
+      assert.equal((await loadConfig(paths)).voiceTranscriptionProvider, provider);
+    }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("Parakeet worker and model settings survive config writes and install overrides", async () => {
   const root = await mkdtemp(join(tmpdir(), "ctb-parakeet-config-test-"));
   const paths = createTestPaths(root);

@@ -8,7 +8,7 @@ test("local voice transcription passes paths as arguments and parses only transc
   }, async (bin, args, options) => {
     assert.equal(bin, "/venv/bin/python");
     assert.deepEqual(args.slice(2), ["/tmp/voice $(unsafe).ogg", "small", "en"]);
-    assert.equal(options.timeout, 180_000);
+    assert.equal(options.timeout, 1_800_000);
     assert.equal(options.killSignal, "SIGKILL");
     return { stdout: '{"text":"  Hello from a voice note.  "}\n' };
   });
@@ -27,7 +27,7 @@ test("local voice transcription reports missing Python and timeouts", async () =
   }), /Check VOICE_WHISPER_PYTHON_BIN/);
   await assert.rejects(transcribeLocalVoice("voice.ogg", {}, async () => {
     throw Object.assign(new Error("timeout"), { killed: true });
-  }), /180-second/);
+  }), /30-minute processing limit/);
 });
 
 
@@ -46,7 +46,7 @@ test("Parakeet uses the local worker and passes model and audio paths as argumen
   }, async (bin, args) => {
     calls++;
     assert.equal(bin, "/worker/transcribe");
-    assert.deepEqual(args, ["--backend", "parakeet", "--json", "--model-dir", "/models/parakeet", "/tmp/voice $(unsafe).ogg"]);
+    assert.deepEqual(args, ["--backend", "parakeet", "--json", "--timeout-seconds", "1800", "--model-dir", "/models/parakeet", "/tmp/voice $(unsafe).ogg"]);
     return { stdout: '{"text":"Please review the campaign."}' };
   });
   assert.equal(text, "Please review the campaign.");
@@ -65,7 +65,9 @@ test("Parakeet failures and unusable transcripts fall back to the resident faste
         if (output === null) throw new Error("Parakeet unavailable");
         return { stdout: output };
       }
-      assert.deepEqual(args, ["--backend", "faster-whisper", "--json", "--language", "en", "voice.ogg"]);
+      assert.deepEqual(args.slice(0, 4), ["--backend", "faster-whisper", "--json", "--timeout-seconds"]);
+      assert.ok(Number(args[4]) > 0 && Number(args[4]) <= 1800);
+      assert.deepEqual(args.slice(5), ["--language", "en", "voice.ogg"]);
       return { stdout: '{"text":"Recovered voice note."}' };
     });
     assert.equal(text, "Recovered voice note.");
@@ -84,7 +86,7 @@ test("Parakeet timeout stops without waiting through a second transcription time
   await assert.rejects(transcribeLocalVoice("voice.opus", { voiceTranscriptionProvider: "parakeet" }, async () => {
     calls++;
     throw Object.assign(new Error("timeout"), { killed: true });
-  }), /three-minute processing limit/u);
+  }), /30-minute processing limit/u);
   assert.equal(calls, 1);
 });
 
@@ -96,10 +98,23 @@ test("fallback shares the original processing deadline", async (t) => {
       now += 60_000;
       throw new Error("backend unavailable");
     }
-    assert.equal(options.timeout, 120_000);
+    assert.equal(options.timeout, 1_740_000);
+    assert.equal(args[4], "1740");
     return { stdout: '{"text":"Recovered transcript."}' };
   });
   assert.equal(text, "Recovered transcript.");
+});
+
+test("Parakeet can finish after the old three-minute cutoff", async (t) => {
+  let now = 1000;
+  t.mock.method(Date, "now", () => now);
+  const text = await transcribeLocalVoice("long-recording.opus", { voiceTranscriptionProvider: "parakeet" }, async (_bin, args, options) => {
+    assert.equal(options.timeout, 1_800_000);
+    assert.equal(args[4], "1800");
+    now += 20 * 60 * 1000;
+    return { stdout: '{"text":"The entire long recording was transcribed."}' };
+  });
+  assert.equal(text, "The entire long recording was transcribed.");
 });
 
 test("worker progress is reported only for this recording and polling stops after completion", async (t) => {

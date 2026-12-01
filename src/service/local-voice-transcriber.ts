@@ -4,6 +4,8 @@ import { realpathSync } from "node:fs";
 import type { LocalVoiceConfig } from "../config.js";
 
 const runPython = promisify(execFile);
+const TRANSCRIPTION_TIMEOUT_MS = 30 * 60 * 1000;
+const TIMEOUT_MESSAGE = "Local transcription exceeded the 30-minute processing limit. Please try again or split the recording into shorter parts.";
 type LocalVoiceRunner = (bin: string, args: string[], options: { timeout: number; maxBuffer: number; encoding: "utf8"; killSignal: "SIGKILL" }) => Promise<{ stdout: string }>;
 // Arguments are passed directly to Python, never through a shell. PyAV decodes
 // Telegram OGG/Opus files; no cloud API or Codex audio model is involved.
@@ -53,20 +55,21 @@ async function transcribeWithFallback(
   config: LocalVoiceConfig,
   run: LocalVoiceRunner
 ): Promise<string> {
-  const deadline = Date.now() + 180_000;
+  // Parakeet and its fallback share one processing budget, including worker queue time.
+  const deadline = Date.now() + TRANSCRIPTION_TIMEOUT_MS;
   let parakeetFailure: unknown;
   if (config.voiceTranscriptionProvider === "parakeet") {
-    const args = ["--backend", "parakeet", "--json"];
+    const args = ["--backend", "parakeet", "--json", "--timeout-seconds", String(TRANSCRIPTION_TIMEOUT_MS / 1000)];
     if (config.voiceParakeetModel) args.push("--model-dir", config.voiceParakeetModel);
     args.push(audioPath);
     try {
       const { stdout } = await run(config.voiceLocalTranscribeBin || "local-transcribe", args,
-        { timeout: 180_000, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" });
+        { timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" });
       return parseTranscript(stdout, config, "Parakeet");
     } catch (error) {
       const failure = error as { killed?: boolean; code?: string };
       if (failure.killed || failure.code === "ETIMEDOUT" || /timed out|processing deadline/iu.test(String(error))) {
-        throw new Error("Local transcription exceeded the three-minute processing limit. Please split the recording into shorter parts.", { cause: error });
+        throw new Error(TIMEOUT_MESSAGE, { cause: error });
       }
       // Retry through the same worker, which keeps faster-whisper loaded too.
       parakeetFailure = error;
@@ -87,15 +90,15 @@ async function transcribeWhisper(audioPath: string, config: LocalVoiceConfig, ru
   try {
     const workerMode = config.voiceTranscriptionProvider === "parakeet";
     const args = workerMode
-      ? ["--backend", "faster-whisper", "--json", "--language", config.voiceWhisperLanguage ?? "en",
+      ? ["--backend", "faster-whisper", "--json", "--timeout-seconds", String(timeoutMs / 1000), "--language", config.voiceWhisperLanguage ?? "en",
         ...(config.voiceWhisperModel && config.voiceWhisperModel !== "small" ? ["--model-dir", config.voiceWhisperModel] : []), audioPath]
       : ["-c", TRANSCRIBE_SCRIPT, audioPath, config.voiceWhisperModel || "small", config.voiceWhisperLanguage ?? "en"];
     ({ stdout } = await run(workerMode ? (config.voiceLocalTranscribeBin || "local-transcribe") : (config.voiceWhisperPythonBin || "python3"), args,
       { timeout: timeoutMs, maxBuffer: 1024 * 1024, encoding: "utf8", killSignal: "SIGKILL" }));
   } catch (error) {
     const failure = error as { killed?: boolean; code?: string | number };
-    throw new Error(failure.killed
-      ? "faster-whisper exceeded the 180-second transcription timeout"
+    throw new Error(failure.killed || failure.code === "ETIMEDOUT" || /timed out|processing deadline/iu.test(String(error))
+      ? TIMEOUT_MESSAGE
       : `faster-whisper could not run (${failure.code ?? "unknown error"}). Check ${config.voiceTranscriptionProvider === "parakeet" ? "VOICE_LOCAL_TRANSCRIBE_BIN and the faster-whisper worker" : "VOICE_WHISPER_PYTHON_BIN and the local model installation"}.`, { cause: error });
   }
   return parseTranscript(stdout, config, "faster-whisper");
